@@ -30,10 +30,32 @@ void update_hover_plane_raise_input_edges() {
     g_hoverPlaneRaiseLeftBumperWasHeld = leftBumperHeld;
 }
 
+using UiMenuBarVisibilityFn = ModResult (*)(ModContext*, bool*);
+
+struct UiServiceV24Extension {
+    UiService v23;
+    UiMenuBarVisibilityFn is_menu_bar_visible;
+};
+
+static_assert(offsetof(UiServiceV24Extension, is_menu_bar_visible) == sizeof(UiService));
+
 bool hover_plane_raise_menu_open() {
     bool duskMenuBarVisible = false;
-    if (!SERVICE_HAS(svc_ui, UiService, is_menu_bar_visible) ||
-        svc_ui->is_menu_bar_visible == nullptr)
+    constexpr size_t uiServiceV24Size =
+        offsetof(UiServiceV24Extension, is_menu_bar_visible) +
+        sizeof(UiMenuBarVisibilityFn);
+    UiMenuBarVisibilityFn isMenuBarVisible = nullptr;
+    if (svc_ui != nullptr && svc_ui->header.major_version == 2u &&
+        svc_ui->header.minor_version >= 4u &&
+        svc_ui->header.struct_size >= uiServiceV24Size)
+    {
+        const auto* serviceBytes = reinterpret_cast<const unsigned char*>(svc_ui);
+        std::memcpy(&isMenuBarVisible,
+            serviceBytes + offsetof(UiServiceV24Extension, is_menu_bar_visible),
+            sizeof(isMenuBarVisible));
+    }
+
+    if (isMenuBarVisible == nullptr)
     {
         if (!g_hoverPlaneMenuQueryFailureReported) {
             svc_log->warn(
@@ -41,8 +63,7 @@ bool hover_plane_raise_menu_open() {
             g_hoverPlaneMenuQueryFailureReported = true;
         }
     } else {
-        const ModResult result =
-            svc_ui->is_menu_bar_visible(mod_ctx, &duskMenuBarVisible);
+        const ModResult result = isMenuBarVisible(mod_ctx, &duskMenuBarVisible);
         if (result != MOD_OK) {
             if (!g_hoverPlaneMenuQueryFailureReported) {
                 svc_log->warn(
