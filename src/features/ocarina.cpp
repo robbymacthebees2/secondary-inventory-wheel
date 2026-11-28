@@ -3,6 +3,41 @@ struct OcarinaNoteInput {
     u8 midiNote;
 };
 
+enum class PendingOcarinaSong {
+    None,
+    Healing,
+    Epona,
+    Saria,
+    Soaring,
+    GoronLullaby,
+    SonataOfAwakening,
+    OathToOrder,
+    Storms,
+    ZeldasLullaby,
+};
+
+struct OcarinaStormWeatherSnapshot {
+    bool active = false;
+    std::array<char, 16> stageName{};
+    int roomNo = -1;
+    int rainCount = 0;
+    int baseRainCount = 0;
+    u8 diceWeatherMode = 0;
+    u8 diceWeatherState = 0;
+    u8 diceWeatherPattern = 0;
+    u8 weatherType = 0;
+    u8 weatherPattern = 0;
+    u8 weatherPatternStart = 0;
+    u8 weatherPatternEnd = 0;
+    u8 previousGatherPattern = 0;
+    u8 currentGatherPattern = 0;
+    int thunderMode = 0;
+    f32 diceWeatherChangeTime = 0.0f;
+    f32 diceWeatherTime = 0.0f;
+    f32 patternRatio = 0.0f;
+    f32 gatherPatternBlend = 0.0f;
+};
+
 constexpr std::array<OcarinaNoteInput, 5> kOcarinaNoteInputs = {{
     {PAD_BUTTON_A, 62},      // D4
     {PAD_BUTTON_UP, 74},     // D5
@@ -18,6 +53,73 @@ constexpr std::array<u32, 6> kSongOfHealingSequence = {{
     PAD_BUTTON_RIGHT,
     PAD_BUTTON_DOWN,
 }};
+constexpr std::array<u32, 6> kEponasSongSequence = {{
+    PAD_BUTTON_UP,
+    PAD_BUTTON_LEFT,
+    PAD_BUTTON_RIGHT,
+    PAD_BUTTON_UP,
+    PAD_BUTTON_LEFT,
+    PAD_BUTTON_RIGHT,
+}};
+constexpr std::array<u32, 6> kSariasSongSequence = {{
+    PAD_BUTTON_DOWN,
+    PAD_BUTTON_RIGHT,
+    PAD_BUTTON_LEFT,
+    PAD_BUTTON_DOWN,
+    PAD_BUTTON_RIGHT,
+    PAD_BUTTON_LEFT,
+}};
+constexpr std::array<u32, 6> kSongOfSoaringSequence = {{
+    PAD_BUTTON_DOWN,
+    PAD_BUTTON_LEFT,
+    PAD_BUTTON_UP,
+    PAD_BUTTON_DOWN,
+    PAD_BUTTON_LEFT,
+    PAD_BUTTON_UP,
+}};
+constexpr std::array<u32, 8> kGoronLullabySequence = {{
+    PAD_BUTTON_A,
+    PAD_BUTTON_RIGHT,
+    PAD_BUTTON_LEFT,
+    PAD_BUTTON_A,
+    PAD_BUTTON_RIGHT,
+    PAD_BUTTON_LEFT,
+    PAD_BUTTON_RIGHT,
+    PAD_BUTTON_A,
+}};
+constexpr std::array<u32, 7> kSonataOfAwakeningSequence = {{
+    PAD_BUTTON_UP,
+    PAD_BUTTON_LEFT,
+    PAD_BUTTON_UP,
+    PAD_BUTTON_LEFT,
+    PAD_BUTTON_A,
+    PAD_BUTTON_RIGHT,
+    PAD_BUTTON_A,
+}};
+constexpr std::array<u32, 6> kOathToOrderSequence = {{
+    PAD_BUTTON_RIGHT,
+    PAD_BUTTON_DOWN,
+    PAD_BUTTON_A,
+    PAD_BUTTON_DOWN,
+    PAD_BUTTON_RIGHT,
+    PAD_BUTTON_UP,
+}};
+constexpr std::array<u32, 6> kSongOfStormsSequence = {{
+    PAD_BUTTON_DOWN,
+    PAD_BUTTON_RIGHT,
+    PAD_BUTTON_UP,
+    PAD_BUTTON_DOWN,
+    PAD_BUTTON_RIGHT,
+    PAD_BUTTON_UP,
+}};
+constexpr std::array<u32, 6> kZeldasLullabySequence = {{
+    PAD_BUTTON_LEFT,
+    PAD_BUTTON_UP,
+    PAD_BUTTON_RIGHT,
+    PAD_BUTTON_LEFT,
+    PAD_BUTTON_UP,
+    PAD_BUTTON_RIGHT,
+}};
 constexpr u32 kOcarinaCapturedButtons =
     PAD_BUTTON_A | PAD_BUTTON_UP | PAD_BUTTON_DOWN | PAD_BUTTON_LEFT |
     PAD_BUTTON_RIGHT;
@@ -32,14 +134,20 @@ bool g_ocarinaAudioErrorLogged = false;
 bool g_ocarinaPresentationActive = false;
 bool g_ocarinaStartAnimationComplete = false;
 bool g_ocarinaCameraActive = false;
+bool g_ocarinaFailureDialogueActive = false;
 bool g_ocarinaMusicPaused = false;
 bool g_ocarinaMusicPauseWarningLogged = false;
 daAlink_c* g_pendingOcarinaStart = nullptr;
 u8 g_pendingOcarinaButton = 0;
 u8 g_ocarinaNoteFramesRemaining = 0;
-u8 g_songOfHealingProgress = 0;
-OSTime g_songOfHealingDeadline = 0;
-bool g_songOfHealingPending = false;
+u32 g_ocarinaNoteButton = 0;
+bool g_ocarinaNoteHeld = false;
+std::array<u8, 9> g_ocarinaSongProgress{};
+OSTime g_ocarinaSongDeadline = 0;
+PendingOcarinaSong g_pendingOcarinaSong = PendingOcarinaSong::None;
+OcarinaStormWeatherSnapshot g_ocarinaStormWeatherSnapshot;
+void exit_ocarina_mode(daAlink_c* alink);
+void begin_ocarina_nothing_happened_dialogue(daAlink_c* alink);
 
 Z2SoundMgr* get_game_sound_manager() {
     // The JASGlobalInstance singleton is module-local; use the game's exported audio pointer.
@@ -48,7 +156,7 @@ Z2SoundMgr* get_game_sound_manager() {
 }
 
 void reset_ocarina_song_progress() {
-    g_songOfHealingProgress = 0;
+    g_ocarinaSongProgress.fill(0);
 }
 
 void play_ocarina_song_success_cue() {
@@ -76,24 +184,206 @@ void play_song_of_healing() {
     }
 }
 
-void record_ocarina_song_note(u32 noteButtons) {
-    if (g_songOfHealingPending) {
+void play_song_of_soaring() {
+    dMeter2Info_setPauseStatus(6);
+    svc_log->info(mod_ctx, "Song of Soaring opened the warp map");
+}
+
+void apply_time_song_effect(bool targetNight) {
+    const bool isNight = static_cast<bool>(dKy_daynight_check());
+    if (isNight != targetNight) {
+        g_env_light.time_change_rate = 1.0f;
+    }
+}
+
+void play_goron_lullaby() {
+    apply_time_song_effect(true);
+    svc_log->info(mod_ctx, "Goron Lullaby set the time to night");
+}
+
+void play_sonata_of_awakening() {
+    apply_time_song_effect(false);
+    svc_log->info(mod_ctx, "Sonata of Awakening set the time to day");
+}
+
+void clear_ocarina_storm_weather_snapshot() {
+    g_ocarinaStormWeatherSnapshot = {};
+}
+
+bool ocarina_storm_weather_snapshot_matches_area() {
+    const auto& snapshot = g_ocarinaStormWeatherSnapshot;
+    const char* stageName = dComIfGp_getStartStageName();
+    return snapshot.active && stageName != nullptr && snapshot.stageName[0] != '\0' &&
+        std::strcmp(snapshot.stageName.data(), stageName) == 0 &&
+        snapshot.roomNo == dComIfGp_roomControl_getStayNo();
+}
+
+void save_ocarina_storm_weather_snapshot() {
+    auto& snapshot = g_ocarinaStormWeatherSnapshot;
+    snapshot = {};
+    snapshot.active = true;
+    if (const char* stageName = dComIfGp_getStartStageName(); stageName != nullptr) {
+        std::strncpy(snapshot.stageName.data(), stageName, snapshot.stageName.size() - 1);
+    }
+
+    const auto& env = g_env_light;
+    snapshot.roomNo = dComIfGp_roomControl_getStayNo();
+    snapshot.rainCount = env.raincnt;
+    snapshot.baseRainCount = env.base_raincnt;
+    snapshot.diceWeatherMode = env.dice_wether_mode;
+    snapshot.diceWeatherState = env.dice_wether_state;
+    snapshot.diceWeatherPattern = env.dice_wether_pat;
+    snapshot.weatherType = env.wether;
+    snapshot.weatherPattern = env.mColpatWeather;
+    snapshot.weatherPatternStart = env.wether_pat0;
+    snapshot.weatherPatternEnd = env.wether_pat1;
+    snapshot.previousGatherPattern = env.mColpatPrevGather;
+    snapshot.currentGatherPattern = env.mColpatCurrGather;
+    snapshot.thunderMode = env.mThunderEff.mMode;
+    snapshot.diceWeatherChangeTime = env.dice_wether_change_time;
+    snapshot.diceWeatherTime = env.dice_wether_time;
+    snapshot.patternRatio = env.pat_ratio;
+    snapshot.gatherPatternBlend = env.mColPatBlendGather;
+}
+
+void restore_ocarina_storm_weather_snapshot() {
+    const auto snapshot = g_ocarinaStormWeatherSnapshot;
+    auto& env = g_env_light;
+    dKyw_rain_set(snapshot.rainCount);
+    env.base_raincnt = snapshot.baseRainCount;
+    env.dice_wether_mode = snapshot.diceWeatherMode;
+    env.dice_wether_state = snapshot.diceWeatherState;
+    env.dice_wether_pat = snapshot.diceWeatherPattern;
+    env.wether = snapshot.weatherType;
+    env.mColpatWeather = snapshot.weatherPattern;
+    env.wether_pat0 = snapshot.weatherPatternStart;
+    env.wether_pat1 = snapshot.weatherPatternEnd;
+    env.mThunderEff.mMode = snapshot.thunderMode;
+    env.dice_wether_change_time = snapshot.diceWeatherChangeTime;
+    env.dice_wether_time = snapshot.diceWeatherTime;
+    env.pat_ratio = snapshot.patternRatio;
+    dKy_change_colpat(snapshot.currentGatherPattern);
+    env.mColpatPrevGather = snapshot.previousGatherPattern;
+    env.mColpatCurrGather = snapshot.currentGatherPattern;
+    env.mColPatBlendGather = snapshot.gatherPatternBlend;
+}
+
+void play_song_of_storms() {
+    if (ocarina_storm_weather_snapshot_matches_area()) {
+        restore_ocarina_storm_weather_snapshot();
+        clear_ocarina_storm_weather_snapshot();
+        svc_log->info(mod_ctx, "Song of Storms restored the previous outdoor weather");
         return;
     }
 
-    if (noteButtons == kSongOfHealingSequence[g_songOfHealingProgress]) {
-        ++g_songOfHealingProgress;
-        if (g_songOfHealingProgress == kSongOfHealingSequence.size()) {
-            reset_ocarina_song_progress();
-            play_ocarina_song_success_cue();
-            g_songOfHealingDeadline = OSGetTime() + OSSecondsToTicks(1);
-            g_songOfHealingPending = true;
+    clear_ocarina_storm_weather_snapshot();
+    save_ocarina_storm_weather_snapshot();
+    dKyw_rain_set(250);
+    g_env_light.dice_wether_mode = DICE_MODE_THUNDER_HEAVY_e;
+    g_env_light.mColpatWeather = 2;
+    g_env_light.wether_pat0 = 2;
+    g_env_light.wether_pat1 = 2;
+    g_env_light.mThunderEff.mMode = 1;
+    dKy_change_colpat(2);
+    svc_log->info(mod_ctx, "Song of Storms changed the outdoor weather to heavy thunder");
+}
+
+bool song_requires_time_pass(PendingOcarinaSong song) {
+    return song == PendingOcarinaSong::GoronLullaby ||
+        song == PendingOcarinaSong::SonataOfAwakening;
+}
+
+bool song_requires_weather(PendingOcarinaSong song) {
+    return song == PendingOcarinaSong::Storms;
+}
+
+bool can_time_pass_for_ocarina_song() {
+    return dComIfGp_roomControl_getTimePass() &&
+        g_env_light.using_time_control_tag == 0 &&
+        !dKy_darkworld_check() &&
+        g_env_light.field_0x130a == 0;
+}
+
+bool can_change_weather_for_ocarina_song() {
+    return dKy_Outdoor_check() && !g_env_light.camera_water_in_status;
+}
+
+template <std::size_t SequenceLength>
+bool advance_ocarina_song_sequence(
+    const std::array<u32, SequenceLength>& sequence, u32 noteButtons,
+    u8& progress)
+{
+    if (noteButtons == sequence[progress]) {
+        ++progress;
+        if (progress == sequence.size()) {
+            progress = 0;
+            return true;
         }
+        return false;
+    }
+
+    progress = noteButtons == sequence[0] ? 1 : 0;
+    return false;
+}
+
+void begin_ocarina_song(PendingOcarinaSong song, daAlink_c* alink) {
+    reset_ocarina_song_progress();
+    play_ocarina_song_success_cue();
+    if (song_requires_time_pass(song) && !can_time_pass_for_ocarina_song()) {
+        begin_ocarina_nothing_happened_dialogue(alink);
+        return;
+    }
+    if (song_requires_weather(song) && !can_change_weather_for_ocarina_song()) {
+        begin_ocarina_nothing_happened_dialogue(alink);
         return;
     }
 
-    g_songOfHealingProgress =
-        noteButtons == kSongOfHealingSequence[0] ? 1 : 0;
+    g_ocarinaSongDeadline = OSGetTime() + OSSecondsToTicks(1);
+    g_pendingOcarinaSong = song;
+}
+
+void record_ocarina_song_note(u32 noteButtons, daAlink_c* alink) {
+    if (g_pendingOcarinaSong != PendingOcarinaSong::None) {
+        return;
+    }
+
+    if (advance_ocarina_song_sequence(
+            kSongOfHealingSequence, noteButtons, g_ocarinaSongProgress[0]))
+    {
+        begin_ocarina_song(PendingOcarinaSong::Healing, alink);
+    } else if (advance_ocarina_song_sequence(
+                   kEponasSongSequence, noteButtons, g_ocarinaSongProgress[1]))
+    {
+        begin_ocarina_song(PendingOcarinaSong::Epona, alink);
+    } else if (advance_ocarina_song_sequence(
+                   kSariasSongSequence, noteButtons, g_ocarinaSongProgress[2]))
+    {
+        begin_ocarina_song(PendingOcarinaSong::Saria, alink);
+    } else if (advance_ocarina_song_sequence(
+                   kSongOfSoaringSequence, noteButtons, g_ocarinaSongProgress[3]))
+    {
+        begin_ocarina_song(PendingOcarinaSong::Soaring, alink);
+    } else if (advance_ocarina_song_sequence(
+                   kGoronLullabySequence, noteButtons, g_ocarinaSongProgress[4]))
+    {
+        begin_ocarina_song(PendingOcarinaSong::GoronLullaby, alink);
+    } else if (advance_ocarina_song_sequence(
+                   kSonataOfAwakeningSequence, noteButtons, g_ocarinaSongProgress[5]))
+    {
+        begin_ocarina_song(PendingOcarinaSong::SonataOfAwakening, alink);
+    } else if (advance_ocarina_song_sequence(
+                   kOathToOrderSequence, noteButtons, g_ocarinaSongProgress[6]))
+    {
+        begin_ocarina_song(PendingOcarinaSong::OathToOrder, alink);
+    } else if (advance_ocarina_song_sequence(
+                   kSongOfStormsSequence, noteButtons, g_ocarinaSongProgress[7]))
+    {
+        begin_ocarina_song(PendingOcarinaSong::Storms, alink);
+    } else if (advance_ocarina_song_sequence(
+                   kZeldasLullabySequence, noteButtons, g_ocarinaSongProgress[8]))
+    {
+        begin_ocarina_song(PendingOcarinaSong::ZeldasLullaby, alink);
+    }
 }
 
 void initialize_ocarina() {
@@ -109,8 +399,11 @@ void initialize_ocarina() {
     g_pendingOcarinaStart = nullptr;
     g_pendingOcarinaButton = 0;
     g_ocarinaNoteFramesRemaining = 0;
-    g_songOfHealingDeadline = 0;
-    g_songOfHealingPending = false;
+    g_ocarinaNoteButton = 0;
+    g_ocarinaNoteHeld = false;
+    g_ocarinaSongDeadline = 0;
+    g_pendingOcarinaSong = PendingOcarinaSong::None;
+    clear_ocarina_storm_weather_snapshot();
     reset_ocarina_song_progress();
 }
 
@@ -155,10 +448,12 @@ void resume_ocarina_music() {
 }
 
 void stop_ocarina_note() {
-    if (g_ocarinaNoteFramesRemaining != 0) {
+    if (g_ocarinaNoteButton != 0 || g_ocarinaNoteFramesRemaining != 0) {
         g_ocarinaMidiTrack.noteOff(kOcarinaMidiNoteId, 0);
-        g_ocarinaNoteFramesRemaining = 0;
     }
+    g_ocarinaNoteFramesRemaining = 0;
+    g_ocarinaNoteButton = 0;
+    g_ocarinaNoteHeld = false;
 }
 
 void stop_ocarina_mode() {
@@ -178,6 +473,7 @@ void stop_ocarina_mode() {
 }
 
 void exit_ocarina_mode(daAlink_c* alink) {
+    g_ocarinaFailureDialogueActive = false;
     stop_ocarina_mode();
     if (!g_ocarinaPresentationActive || alink == nullptr) {
         return;
@@ -196,6 +492,33 @@ void exit_ocarina_mode(daAlink_c* alink) {
         alink->resetFacePriAnime();
         alink->procWaitInit();
     }
+}
+
+void begin_ocarina_nothing_happened_dialogue(daAlink_c* alink) {
+    if (alink == nullptr) {
+        return;
+    }
+
+    const f32 ocarinaAnimationFrame = alink->mUnderFrameCtrl[0].getFrame();
+    g_pendingOcarinaSong = PendingOcarinaSong::None;
+    g_ocarinaSongDeadline = 0;
+    exit_ocarina_mode(alink);
+    alink->procGrassWhistleWaitInit(0, -1, 0, 0, nullptr);
+    if (alink->mProcID != daAlink_c::PROC_GRASS_WHISTLE_WAIT) {
+        svc_log->warn(mod_ctx, "Could not start vanilla Ocarina failure dialogue state");
+        return;
+    }
+
+    alink->field_0x32cc = 0x535;
+    alink->mProcVar5.field_0x3012 = 1;
+    alink->setSingleAnimeBaseMorf(daAlink_c::ANM_GRASS_WHISTLE_PLAY, 0.0f);
+    alink->mUnderFrameCtrl[0].setFrame(ocarinaAnimationFrame);
+    if (auto* animation = alink->getNowAnmPackUnder(daAlink_c::UNDER_0)) {
+        animation->setFrame(ocarinaAnimationFrame);
+    }
+    alink->resetUpperAnime(daAlink_c::UPPER_2, -1.0f);
+    alink->resetFacePriAnime();
+    g_ocarinaFailureDialogueActive = true;
 }
 
 bool activate_ocarina_whistle(daAlink_c* alink, u8 button) {
@@ -291,7 +614,7 @@ void activate_pending_ocarina_before_player_input(ModContext*, void*, void*, voi
         static_cast<daAlink_c*>(dComIfGp_getLinkPlayer()));
 }
 
-void play_ocarina_note(u8 midiNote) {
+void play_ocarina_note(u8 midiNote, u32 button) {
     stop_ocarina_note();
     if (g_ocarinaMidiTrack.noteOn(
             kOcarinaMidiNoteId, midiNote, kOcarinaNoteVelocity) == 0)
@@ -305,7 +628,69 @@ void play_ocarina_note(u8 midiNote) {
 
     g_ocarinaAudioErrorLogged = false;
     g_ocarinaNoteFramesRemaining = kOcarinaNoteDurationFrames;
+    g_ocarinaNoteButton = button;
+    g_ocarinaNoteHeld = true;
     svc_log->info(mod_ctx, "Ocarina oscillator note started");
+}
+
+void consume_ocarina_input() {
+    constexpr u32 kPauseButton = PAD_BUTTON_START;
+    auto& pad = mDoCPd_c::getCpadInfo(PAD_1);
+    auto* gamePad = mDoCPd_c::getGamePad(PAD_1);
+    pad.mPressedButtonFlags &= kPauseButton;
+    pad.mButtonFlags &= kPauseButton;
+    pad.mMainStickPosX = 0.0f;
+    pad.mMainStickPosY = 0.0f;
+    pad.mMainStickValue = 0.0f;
+    pad.mMainStickAngle = 0;
+    pad.mCStickPosX = 0.0f;
+    pad.mCStickPosY = 0.0f;
+    pad.mCStickValue = 0.0f;
+    pad.mCStickAngle = 0;
+    pad.mTriggerLeft = 0.0f;
+    pad.mTriggerRight = 0.0f;
+    pad.mAnalogA = 0.0f;
+    pad.mAnalogB = 0.0f;
+    const auto clearGamePadButtons = [](JUTGamePad::CButton& buttons) {
+        buttons.mButton &= PAD_BUTTON_START;
+        buttons.mTrigger &= PAD_BUTTON_START;
+        buttons.mRelease &= PAD_BUTTON_START;
+        buttons.mRepeat &= PAD_BUTTON_START;
+        buttons.mAnalogA = 0;
+        buttons.mAnalogB = 0;
+        buttons.mAnalogL = 0;
+        buttons.mAnalogR = 0;
+        buttons.mAnalogLf = 0.0f;
+        buttons.mAnalogRf = 0.0f;
+    };
+    if (gamePad != nullptr) {
+        clearGamePadButtons(gamePad->mButton);
+        gamePad->mMainStick.mPosX = 0.0f;
+        gamePad->mMainStick.mPosY = 0.0f;
+        gamePad->mMainStick.mValue = 0.0f;
+        gamePad->mMainStick.mAngle = 0;
+        gamePad->mMainStick.mRawX = 0;
+        gamePad->mMainStick.mRawY = 0;
+        gamePad->mSubStick.mPosX = 0.0f;
+        gamePad->mSubStick.mPosY = 0.0f;
+        gamePad->mSubStick.mValue = 0.0f;
+        gamePad->mSubStick.mAngle = 0;
+        gamePad->mSubStick.mRawX = 0;
+        gamePad->mSubStick.mRawY = 0;
+    }
+    auto& nativePad = JUTGamePad::mPadStatus[PAD_1];
+    nativePad.button &= static_cast<u16>(PAD_BUTTON_START);
+    nativePad.stickX = 0;
+    nativePad.stickY = 0;
+    nativePad.substickX = 0;
+    nativePad.substickY = 0;
+    nativePad.triggerLeft = 0;
+    nativePad.triggerRight = 0;
+    nativePad.analogA = 0;
+    nativePad.analogB = 0;
+#if TARGET_PC
+    nativePad.extButton = 0;
+#endif
 }
 
 void handle_ocarina_input(ModContext*, void*, void*, void*) {
@@ -327,6 +712,12 @@ void handle_ocarina_input(ModContext*, void*, void*, void*) {
     auto* gamePad = mDoCPd_c::getGamePad(PAD_1);
     const u32 triggered = pad.mPressedButtonFlags |
         (gamePad != nullptr ? gamePad->mButton.mTrigger & PAD_BUTTON_LEFT : 0);
+    if (g_ocarinaNoteButton != 0) {
+        g_ocarinaNoteHeld = (pad.mButtonFlags & g_ocarinaNoteButton) != 0;
+        if (g_ocarinaNoteHeld) {
+            g_ocarinaNoteFramesRemaining = kOcarinaNoteDurationFrames;
+        }
+    }
     if ((triggered & PAD_BUTTON_B) != 0) {
         pad.mPressedButtonFlags &= ~PAD_BUTTON_B;
         pad.mButtonFlags &= ~PAD_BUTTON_B;
@@ -338,8 +729,8 @@ void handle_ocarina_input(ModContext*, void*, void*, void*) {
         if (noteButtons != 0 && (noteButtons & (noteButtons - 1)) == 0) {
             for (const auto& note : kOcarinaNoteInputs) {
                 if ((noteButtons & note.button) != 0) {
-                    record_ocarina_song_note(noteButtons);
-                    play_ocarina_note(note.midiNote);
+                    record_ocarina_song_note(noteButtons, alink);
+                    play_ocarina_note(note.midiNote, note.button);
                     break;
                 }
             }
@@ -348,28 +739,13 @@ void handle_ocarina_input(ModContext*, void*, void*, void*) {
         }
     }
 
-    constexpr u32 kPauseButton = PAD_BUTTON_START;
-    pad.mPressedButtonFlags &= kPauseButton;
-    pad.mButtonFlags &= kPauseButton;
-    pad.mMainStickPosX = 0.0f;
-    pad.mMainStickPosY = 0.0f;
-    pad.mMainStickValue = 0.0f;
-    pad.mMainStickAngle = 0;
-    pad.mCStickPosX = 0.0f;
-    pad.mCStickPosY = 0.0f;
-    pad.mCStickValue = 0.0f;
-    pad.mCStickAngle = 0;
-    pad.mTriggerLeft = 0.0f;
-    pad.mTriggerRight = 0.0f;
-    pad.mAnalogA = 0.0f;
-    pad.mAnalogB = 0.0f;
-    if (gamePad != nullptr) {
-        gamePad->mButton.mButton &= ~PAD_BUTTON_LEFT;
-        gamePad->mButton.mTrigger &= ~PAD_BUTTON_LEFT;
-        gamePad->mButton.mRelease &= ~PAD_BUTTON_LEFT;
-        gamePad->mButton.mRepeat &= ~PAD_BUTTON_LEFT;
+    consume_ocarina_input();
+}
+
+void suppress_ocarina_input_after_stick_data(ModContext*, void*, void*, void*) {
+    if (g_ocarinaActive) {
+        consume_ocarina_input();
     }
-    JUTGamePad::mPadStatus[PAD_1].button &= ~PAD_BUTTON_LEFT;
 }
 
 HookAction update_ocarina_whistle_wait(ModContext*, void* args, void* retval, void*) {
@@ -398,6 +774,28 @@ HookAction update_ocarina_whistle_wait(ModContext*, void* args, void* retval, vo
     return HOOK_SKIP_ORIGINAL;
 }
 
+void finish_ocarina_failure_dialogue(ModContext*, void* args, void*, void*) {
+    if (!g_ocarinaFailureDialogueActive) {
+        return;
+    }
+
+    auto* alink = mods::arg<daAlink_c*>(args, 0);
+    if (alink == nullptr) {
+        g_ocarinaFailureDialogueActive = false;
+        return;
+    }
+    if (alink->mProcID == daAlink_c::PROC_GRASS_WHISTLE_WAIT) {
+        return;
+    }
+
+    g_ocarinaFailureDialogueActive = false;
+    if (alink->mProcID == daAlink_c::PROC_WAIT) {
+        alink->setSingleAnimeBase(daAlink_c::ANM_WAIT);
+        alink->resetUpperAnime(daAlink_c::UPPER_2, -1.0f);
+        alink->resetFacePriAnime();
+    }
+}
+
 void update_ocarina() {
     if (g_ocarinaActive) {
         maintain_ocarina_music_pause();
@@ -414,19 +812,59 @@ void update_ocarina() {
         }
     }
 
-    if (g_ocarinaNoteFramesRemaining > 0 &&
+    if (g_ocarinaNoteFramesRemaining > 0 && !g_ocarinaNoteHeld &&
         --g_ocarinaNoteFramesRemaining == 0)
     {
-        g_ocarinaMidiTrack.noteOff(kOcarinaMidiNoteId, 0);
+        stop_ocarina_note();
     }
 
-    if (g_songOfHealingPending && OSGetTime() >= g_songOfHealingDeadline) {
-        g_songOfHealingPending = false;
-        g_songOfHealingDeadline = 0;
-        play_song_of_healing();
-        exit_ocarina_mode(
-            static_cast<daAlink_c*>(dComIfGp_getLinkPlayer()));
+    if (g_pendingOcarinaSong != PendingOcarinaSong::None &&
+        OSGetTime() >= g_ocarinaSongDeadline)
+    {
+        const PendingOcarinaSong song = g_pendingOcarinaSong;
+        g_pendingOcarinaSong = PendingOcarinaSong::None;
+        g_ocarinaSongDeadline = 0;
+        auto* alink = static_cast<daAlink_c*>(dComIfGp_getLinkPlayer());
+
+        if (song == PendingOcarinaSong::Healing) {
+            play_song_of_healing();
+            exit_ocarina_mode(alink);
+        } else {
+            exit_ocarina_mode(alink);
+            if (song == PendingOcarinaSong::Epona && alink != nullptr) {
+                if (alink->procGrassWhistleWaitInit(3, -1, 0, 0, nullptr) == 0) {
+                    svc_log->warn(mod_ctx, "Epona's Song could not start the native horse call");
+                }
+            } else if (song == PendingOcarinaSong::Saria) {
+                dComIfGp_setNextStage("F_SP103", 0x14, 1, -1);
+                svc_log->info(mod_ctx, "Saria's Song warped Link to Outside Link's House");
+            } else if (song == PendingOcarinaSong::Soaring) {
+                play_song_of_soaring();
+            } else if (song == PendingOcarinaSong::GoronLullaby) {
+                play_goron_lullaby();
+            } else if (song == PendingOcarinaSong::SonataOfAwakening) {
+                play_sonata_of_awakening();
+            } else if (song == PendingOcarinaSong::OathToOrder) {
+                const bool isInWolfHowlingMap =
+                    std::strcmp(dComIfGp_getStartStageName(), "F_SP200") == 0;
+                if (isInWolfHowlingMap) {
+                    dComIfGp_setNextStage("F_SP103", 0x14, 1, -1);
+                    svc_log->info(
+                        mod_ctx,
+                        "Oath to Order exited the Wolf Howling Map to the front of Link's House");
+                } else {
+                    dComIfGp_setNextStage("F_SP200", 0, 0, -1);
+                    svc_log->info(mod_ctx, "Oath to Order warped Link to the Wolf Howling Map");
+                }
+            } else if (song == PendingOcarinaSong::Storms) {
+                play_song_of_storms();
+            } else if (song == PendingOcarinaSong::ZeldasLullaby) {
+                dComIfGp_setNextStage("R_SP301", 0, 0, -1);
+                svc_log->info(mod_ctx, "Zelda's Lullaby warped Link to R_SP301");
+            }
+        }
     }
+
 }
 
 HookAction suppress_ocarina_damage(ModContext*, void* args, void* retval, void*) {
@@ -449,5 +887,7 @@ void cancel_ocarina_after_scene_change(ModContext*, void*, void* retval, void*) 
         return;
     }
 
-    exit_ocarina_mode(static_cast<daAlink_c*>(dComIfGp_getLinkPlayer()));
+    clear_ocarina_storm_weather_snapshot();
+    auto* alink = static_cast<daAlink_c*>(dComIfGp_getLinkPlayer());
+    exit_ocarina_mode(alink);
 }

@@ -1,12 +1,16 @@
-# Robin's Wheel and Tweaks 2.0.0
+# Robin's Wheel and Tweaks 3.0.0
 
 A Dusklight mod for *The Legend of Zelda: Twilight Princess* with a secondary item wheel, optional movement and combat features, and integration with Twilit Essentials' Modded item page.
 
 ## Twilit Essentials item page
 
-Version 2.0.0 registers 13 mod items through the Twilit Essentials Items service (service major 1, minor 1): Hawk Grass, Hover Boots, Dark Link Form, Ice Arrow, Lens of Truth, Stone Mask, Din's Fire, Nayru's Love, Giant's Mask, Ocarina, Shield Surf, Sit, and Goron Tunic. Assign items to X, Y, or Z from the Modded page in the vanilla item wheel or Advanced UI.
+Version 3.0.0 registers 13 mod items through the Twilit Essentials Items service (service major 1, minor 1): Hawk Grass, Hover Boots, Dark Link Form, Ice Arrow, Lens of Truth, Stone Mask, Din's Fire, Nayru's Love, Giant's Mask, Ocarina, Shield Surf, Sit, and Goron Tunic. Assign items to X, Y, or Z from the Modded page in the vanilla item wheel or Advanced UI.
 
 This requires a Twilit Essentials release that exports `com.dusklight.twilit_essentials.items` with the compatible v1.1 API. Twilit Essentials 3.1.3 does not include that service, so the Modded page will not appear until the provider update is installed and Dusklight is restarted. The legacy secondary wheel remains available as a fallback when enabled in the mod settings. Existing legacy-wheel assignments are not transferred to the Modded page.
+
+The optional `com.dusklight.twilit_essentials.collection` v1.1 service adds three Ocarina Songs reference slots with a music-note icon and up to three song inputs per slot. Songs I and II appear in the final sword positions; Songs III appears in the final shield position. The entries are only available when the Collection service is provided by Twilit Essentials.
+
+The Collection entries are organized as follows: **Ocarina Songs I** contains Song of Healing, Epona's Song, and Song of Soaring; **Ocarina Songs II** contains Saria's Song, Zelda's Lullaby, and Oath to Order; **Ocarina Songs III** contains Sonata of Awakening, Goron Lullaby, and Song of Storms.
 
 ## Legacy secondary wheel
 
@@ -16,12 +20,13 @@ This requires a Twilit Essentials release that exports `com.dusklight.twilit_ess
 
 ## Items and gameplay features
 
-- Ocarina: use the item to enter a stationary, damage-protected instrument mode with the game's horse-call model and animations. The confirmed notes are D4 (A), F4 (Down), A4 (Right), B4 (Left), and D5 (Up). Playing Left, Right, Down, Left, Right, Down plays the bow-and-arrow combo sound; Song of Healing restores Link to maximum health after the one-second cue delay, then exits Ocarina mode. Press B to exit. Other game music sequences and streamed music are paused while Ocarina mode is active and resumed afterward. Note inputs are captured before global game shortcuts; Start remains available to open the pause menu. Notes use an original JASTrack triangle-wave tone.
+- Ocarina: use the item to enter a stationary, damage-protected instrument mode with the game's horse-call model and animations. The confirmed notes are D4 (A), F4 (Down), A4 (Right), B4 (Left), and D5 (Up); holding a note sustains its tone without repeating it. Song of Storms (Down, Right, Up, Down, Right, Up) toggles heavy thunder weather on outdoors and restores the weather that was active before the first play on the next play; Zelda's Lullaby (Left, Up, Right, Left, Up, Right) warps Link to R_SP301. Playing Left, Right, Down, Left, Right, Down plays the bow-and-arrow combo sound; Song of Healing restores Link to maximum health after the one-second cue delay, then exits Ocarina mode. Press B to exit. Other game music sequences and streamed music are paused while Ocarina mode is active and resumed afterward. Note inputs are captured before other mod/menu bindings, including Twilit Essentials Quick Access; Start remains available to open the pause menu. Notes use an original JASTrack triangle-wave tone.
 - Hawk Grass uses the native whistle flow to call a Hawk; an option makes the Hawk's attacks deal one-hit damage.
-- Hover Boots let Link airwalk, optionally walk on water instead, and use configurable buttons to raise or lower the hover plane. Raising the plane starts a jump and automatically follows the jump's peak.
+- Hover Boots let Link airwalk, optionally walk on water instead, and use configurable buttons to raise or lower the hover plane. Raising the plane starts a jump from solid ground or the hover plane and automatically follows the jump's peak; the raise input is ignored while the Dusklight select menu, a game menu, or dialogue is open. Explicit detection of the Dusklight select menu requires UI service v2.4.
 - Ice Arrow selects or deselects the bow combo. Hits on water create a native Twilight Princess ice-platform actor using the Snowpeak model and collision; platforms last about 15 seconds and are removed on scene changes or mod shutdown.
+- The map is disabled in R_SP301, the Hyrule Castle throne-room cutscene room, to avoid its invalid map screen.
 - Hawk Grass, Shield Surf, Goron Tunic, Din's Fire, Nayru's Love, and Giant's Mask have custom icons.
-- Dark Link Form, Lens of Truth, and Stone Mask retain their existing gameplay behavior.
+- Dark Link Form's outgoing sword damage and Giant's Mask's outgoing sword damage can each be adjusted from 100% to 1000% in Robin's W&T settings. If both forms are active, their modifiers multiply. Lens of Truth and Stone Mask retain their existing gameplay behavior.
 - Shield Surf uses Link's equipped shield and has an optional R-button speed boost.
 - Sit supports optional healing and File Select music while seated. Goron Tunic enables lava walking.
 - Twilight Ward lets Magic Armor hits deal damage without interrupting, stunning, or knocking Link back.
@@ -37,7 +42,7 @@ The Items service v1.1 has no selection/hover callback or non-assignable-item op
 
 ## Bundled icon credits
 
-The `.dusk` includes twelve standalone `.bti` icons. The maintainer confirms that the nine existing icons are cleared for redistribution with this release. Repository history credits `hover_boots_wings.bti` as contributed by [@eigalum-oss](https://github.com/eigalum-oss), but does not identify its original source or artist; provenance for the other existing icons is not recorded here. The Hawk Grass, Shield Surf, and Goron Tunic icons are original artwork generated by `tools/generate_secondary_item_icons.py`.
+The `.dusk` includes thirteen standalone `.bti` icons. The maintainer confirms that the nine existing icons are cleared for redistribution with this release. Repository history credits `hover_boots_wings.bti` as contributed by [@eigalum-oss](https://github.com/eigalum-oss), but does not identify its original source or artist; provenance for the other existing icons is not recorded here. The Hawk Grass, Shield Surf, Goron Tunic, and music-note icons are original artwork generated by `tools/generate_secondary_item_icons.py`.
 
 Twilight Princess game models, textures, audio, and other original game assets used at runtime are loaded from the player's game installation and are not bundled in this repository.
 

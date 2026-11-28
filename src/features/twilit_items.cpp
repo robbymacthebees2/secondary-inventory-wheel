@@ -42,6 +42,10 @@ TwilitItemEntry g_twilitItems[] = {
 
 bool g_twilitItemButtonErrorLogged = false;
 
+bool twilit_items_setting_enabled() {
+    return get_bool_option(g_useTwilitEssentialsItems, true);
+}
+
 int twilit_button_for_handle(TwilitEssentialsItemHandle handle) {
     if (svc_te_items == nullptr) {
         return -1;
@@ -87,8 +91,9 @@ uint32_t use_twilit_item(void* userData) {
 }
 
 bool register_twilit_essentials_items() {
+    g_twilitItemsSettingEnabled = twilit_items_setting_enabled();
     g_twilitItemsRegistrationPending = false;
-    if (!get_bool_option(g_useTwilitEssentialsItems, true)) {
+    if (!g_twilitItemsSettingEnabled) {
         svc_log->info(mod_ctx, "Twilit Essentials item-page integration is disabled");
         return false;
     }
@@ -147,6 +152,27 @@ void unregister_twilit_essentials_items() {
         }
     }
     g_twilitItemsActive = false;
+}
+
+void update_twilit_essentials_items() {
+    const bool enabled = twilit_items_setting_enabled();
+    if (enabled != g_twilitItemsSettingEnabled) {
+        g_twilitItemsSettingEnabled = enabled;
+        if (enabled) {
+            register_twilit_essentials_items();
+        } else {
+            unregister_twilit_essentials_items();
+            svc_log->info(
+                mod_ctx, "Twilit Essentials item-page integration disabled; using legacy wheel");
+        }
+        return;
+    }
+
+    if (enabled && g_twilitItemsRegistrationPending && svc_te_items != nullptr) {
+        svc_log->info(
+            mod_ctx, "Twilit Essentials item service became available; retrying item registration");
+        register_twilit_essentials_items();
+    }
 }
 
 bool twilit_item_assigned_to_button(int button) {

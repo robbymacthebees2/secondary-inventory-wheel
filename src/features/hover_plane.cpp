@@ -30,6 +30,38 @@ void update_hover_plane_raise_input_edges() {
     g_hoverPlaneRaiseLeftBumperWasHeld = leftBumperHeld;
 }
 
+bool hover_plane_raise_menu_open() {
+    bool duskMenuBarVisible = false;
+    if (!SERVICE_HAS(svc_ui, UiService, is_menu_bar_visible) ||
+        svc_ui->is_menu_bar_visible == nullptr)
+    {
+        if (!g_hoverPlaneMenuQueryFailureReported) {
+            svc_log->warn(
+                mod_ctx, "Dusklight UI service v2.4 is required to detect its select menu");
+            g_hoverPlaneMenuQueryFailureReported = true;
+        }
+    } else {
+        const ModResult result =
+            svc_ui->is_menu_bar_visible(mod_ctx, &duskMenuBarVisible);
+        if (result != MOD_OK) {
+            if (!g_hoverPlaneMenuQueryFailureReported) {
+                svc_log->warn(
+                    mod_ctx, "could not query the Dusklight menu bar; blocking Hover Boots plane raise");
+                g_hoverPlaneMenuQueryFailureReported = true;
+            }
+            return true;
+        }
+    }
+
+    auto* menuWindow = dMeter2Info_getMenuWindowClass();
+    const bool gameMenuOpen =
+        menuWindow != nullptr && menuWindow->mMenuProc != dMw_c::NO_MENU;
+    return duskMenuBarVisible || dComIfGp_isPauseFlag() || dComIfA_PauseCheck() ||
+           gameMenuOpen ||
+           dMsgObject_isTalkNowCheck() || g_duskItemRingOpen ||
+           g_secondaryRing != nullptr || g_primaryRingOpen;
+}
+
 bool hover_plane_raise_binding_triggered(int64_t binding, int* buttonMask) {
     *buttonMask = 0;
     switch (binding) {
@@ -107,6 +139,12 @@ bool try_raise_hover_plane(daAlink_c* alink, bool shieldSurfing) {
         return false;
     }
 
+    if (!shieldSurfing && !alink->mLinkAcch.ChkGroundHit() &&
+        !is_hover_boots_hovering(alink))
+    {
+        return false;
+    }
+
     if (shieldSurfing) {
         if (alink->mProcID != daAlink_c::PROC_BOARD_RIDE &&
             alink->mProcID != daAlink_c::PROC_BOARD_WAIT)
@@ -117,9 +155,6 @@ bool try_raise_hover_plane(daAlink_c* alink, bool shieldSurfing) {
             return false;
         }
     } else {
-        if (!is_hover_boots_hovering(alink)) {
-            return false;
-        }
         if (g_hoverLandingSequenceActive &&
             alink->mProcID == daAlink_c::PROC_LAND)
         {
@@ -135,6 +170,11 @@ bool try_raise_hover_plane(daAlink_c* alink, bool shieldSurfing) {
         const s16 momentumAngle = alink->current.angle.y;
         if (alink->procAutoJumpInit(0) == 0) {
             return false;
+        }
+        alink->mLinkAcch.ClrGroundHit();
+        if ((alink->mLinkAcch.m_flags & dBgS_Acch::FLAG_GRND_NONE) == 0) {
+            alink->mLinkAcch.SetGrndNone();
+            g_hoverPlaneRaiseGroundCheckTemporarilyDisabled = true;
         }
         alink->mNormalSpeed = horizontalMomentum;
         alink->current.angle.y = momentumAngle;
@@ -250,7 +290,9 @@ void update_secondary_assigned_item_input(ModContext*, void* args, void*, void*)
         hoverPlaneRaiseBinding(), &raiseButtonMask);
     const bool shieldSurfing =
         g_shieldSurfActive && alink->checkBoardRide();
-    if (raiseHeld && try_raise_hover_plane(alink, shieldSurfing)) {
+    if (!hover_plane_raise_menu_open() && raiseHeld &&
+        try_raise_hover_plane(alink, shieldSurfing))
+    {
         alink->mItemTrigger &= static_cast<u8>(~raiseButtonMask);
         return;
     }

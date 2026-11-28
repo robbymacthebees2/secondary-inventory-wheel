@@ -58,8 +58,56 @@ void disable_hover_boots_after_scene_change(
     }
 }
 
+HookAction preserve_hover_plane_raise_takeoff(ModContext*, void* args, void*, void*) {
+    auto* alink = mods::arg<daAlink_c*>(args, 0);
+    if (alink != nullptr && g_hoverPlaneRaiseJumpActive &&
+        !g_hoverPlaneRaiseJumpOnBoard &&
+        alink->mProcID == daAlink_c::PROC_AUTO_JUMP)
+    {
+        alink->mLinkAcch.SetGroundHit();
+    }
+    return HOOK_CONTINUE;
+}
+
+HookAction prepare_hover_plane_raise_ground_check(
+    ModContext*, void* args, void*, void*)
+{
+    auto* alink = mods::arg<daAlink_c*>(args, 0);
+    if (g_hoverPlaneRaiseGroundCheckTemporarilyDisabled && alink != nullptr) {
+        alink->mLinkAcch.ClrGrndNone();
+    }
+    g_hoverPlaneRaiseGroundCheckTemporarilyDisabled = false;
+
+    if (alink != nullptr && g_hoverPlaneRaiseJumpActive &&
+        !g_hoverPlaneRaiseJumpOnBoard &&
+        alink->mProcID == daAlink_c::PROC_AUTO_JUMP &&
+        (alink->mLinkAcch.m_flags & dBgS_Acch::FLAG_GRND_NONE) == 0)
+    {
+        alink->mLinkAcch.SetGrndNone();
+        g_hoverPlaneRaiseGroundCheckTemporarilyDisabled = true;
+    }
+    return HOOK_CONTINUE;
+}
+
+void finish_hover_plane_raise_ground_check(ModContext*, void* args, void*, void*) {
+    auto* alink = mods::arg<daAlink_c*>(args, 0);
+    if (g_hoverPlaneRaiseGroundCheckTemporarilyDisabled) {
+        if (alink != nullptr) {
+            alink->mLinkAcch.ClrGrndNone();
+        }
+        g_hoverPlaneRaiseGroundCheckTemporarilyDisabled = false;
+    }
+}
+
 void maintain_hover_height(ModContext*, void* args, void*, void*) {
     auto* alink = mods::arg<daAlink_c*>(args, 0);
+    if (alink != nullptr && g_hoverPlaneRaiseJumpActive &&
+        !g_hoverPlaneRaiseJumpOnBoard &&
+        alink->mProcID == daAlink_c::PROC_AUTO_JUMP)
+    {
+        alink->mLinkAcch.ClrGroundHit();
+    }
+
     if (alink != nullptr && alink->mLinkAcch.ChkGroundHit() &&
         dComIfG_Bgsp().ChkPolySafe(alink->mLinkAcch.m_gnd))
     {
@@ -146,6 +194,27 @@ void maintain_hover_height(ModContext*, void* args, void*, void*) {
         g_hoverLandingSequenceActive = false;
         g_hoverAtSurface = false;
         g_hoverLandingFrames = 0;
+    }
+
+    if (g_hoverPlaneRaiseJumpActive &&
+        alink->mProcID == daAlink_c::PROC_AUTO_JUMP)
+    {
+        return;
+    }
+
+    if (alink->mProcID == daAlink_c::PROC_BACK_JUMP &&
+        g_hoverGroundHeightValid && !alink->mLinkAcch.ChkGroundHit() &&
+        alink->current.pos.y <= g_hoverGroundHeight && alink->speed.y <= 0.0f)
+    {
+        alink->current.pos.y = g_hoverGroundHeight;
+        alink->speed.y = 0.0f;
+        if (alink->checkAnmEnd(alink->mUnderFrameCtrl)) {
+            alink->procBackJumpLandInit(alink->field_0x3198);
+            g_hoverAtSurface = true;
+            g_hoverLandingSequenceActive = false;
+            g_hoverLandingFrames = 0;
+        }
+        return;
     }
 
     if (g_hoverGroundHeightValid && alink->current.pos.y <= g_hoverGroundHeight &&
@@ -561,8 +630,14 @@ HookAction suppress_twilight_ward_hit_stun(ModContext*, void* args, void* retval
         return HOOK_CONTINUE;
     }
 
-    if (alink->mProcID == daAlink_c::PROC_SAND_WALL_HIT ||
+    if (dComIfGs_getRupee() == 0 || dComIfGs_getLife() <= 0 ||
+        alink->checkDeadHP() ||
+        alink->checkSinkDead() ||
+        alink->mProcID == daAlink_c::PROC_DEAD ||
+        alink->mProcID == daAlink_c::PROC_FOG_DEAD ||
         alink->mProcID == daAlink_c::PROC_LAVA_RETURN ||
+        alink->mProcID == daAlink_c::PROC_SWIM_FREEZE_RETURN ||
+        alink->mProcID == daAlink_c::PROC_SAND_WALL_HIT ||
         is_lava_polygon_contact(alink) ||
         (alink->mLinkAcch.ChkGroundHit() && alink->mGndPolyAtt1 == 2))
     {
@@ -571,6 +646,26 @@ HookAction suppress_twilight_ward_hit_stun(ModContext*, void* args, void* retval
 
     *static_cast<int*>(retval) = 1;
     return HOOK_SKIP_ORIGINAL;
+}
+
+HookAction suppress_twilight_ward_object_hit_stun(
+    ModContext* ctx, void* args, void* retval, void* userData)
+{
+    if (mods::arg<dCcD_GObjInf*>(args, 1) == nullptr) {
+        return HOOK_CONTINUE;
+    }
+    return suppress_twilight_ward_hit_stun(ctx, args, retval, userData);
+}
+
+HookAction suppress_twilight_ward_large_hit_stun(
+    ModContext* ctx, void* args, void* retval, void* userData)
+{
+    if (mods::arg<int>(args, 1) != -1 ||
+        mods::arg<dCcD_GObjInf*>(args, 5) == nullptr)
+    {
+        return HOOK_CONTINUE;
+    }
+    return suppress_twilight_ward_hit_stun(ctx, args, retval, userData);
 }
 
 void collect_nearby_rupees(ModContext*, void* args, void*, void*) {

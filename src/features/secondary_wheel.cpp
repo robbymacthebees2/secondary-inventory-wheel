@@ -955,6 +955,8 @@ void end_key_wait(ModContext*, void*, void*, void*) {
     }
 }
 
+bool is_throne_room_cutscene_room();
+
 HookAction begin_map_input(ModContext*, void*, void*, void*) {
     ++g_mapInputDepth;
     return HOOK_CONTINUE;
@@ -964,6 +966,32 @@ void end_map_input(ModContext*, void*, void*, void*) {
     if (g_mapInputDepth > 0) {
         --g_mapInputDepth;
     }
+}
+
+bool is_throne_room_cutscene_room() {
+    const char* stageName = dComIfGp_getStartStageName();
+    return stageName != nullptr && std::strcmp(stageName, "R_SP301") == 0;
+}
+
+HookAction suppress_throne_room_map(ModContext*, void*, void* retval, void*) {
+    if (!is_throne_room_cutscene_room()) {
+        return HOOK_CONTINUE;
+    }
+    if (retval != nullptr) {
+        *static_cast<bool*>(retval) = false;
+    }
+    return HOOK_SKIP_ORIGINAL;
+}
+
+HookAction suppress_throne_room_map_right_trigger(ModContext*, void*, void* retval, void*) {
+    if (!is_throne_room_cutscene_room() || g_mapInputDepth == 0) {
+        return HOOK_CONTINUE;
+    }
+
+    if (retval != nullptr) {
+        *static_cast<BOOL*>(retval) = FALSE;
+    }
+    return HOOK_SKIP_ORIGINAL;
 }
 
 HookAction remap_down_trigger(ModContext*, void*, void* retval, void*) {
@@ -1007,6 +1035,7 @@ HookAction prepare_secondary_wheel(ModContext*, void* args, void*, void*) {
 }
 
 void finish_secondary_wheel(ModContext*, void* args, void*, void*) {
+    g_duskItemRingOpen = true;
     if (g_twilitItemsActive) {
         g_openingSecondaryRing = false;
         return;
@@ -1038,6 +1067,7 @@ HookAction prepare_ring_delete(ModContext*, void* args, void*, void*) {
 }
 
 void clear_secondary_wheel(ModContext*, void*, void*, void*) {
+    g_duskItemRingOpen = false;
     if (g_deletingSecondaryRing) {
         g_secondaryRing = nullptr;
         g_deletingSecondaryRing = false;

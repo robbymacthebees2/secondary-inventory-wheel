@@ -615,6 +615,8 @@ DEFINE_HOOK(&dMw_c::dMw_ring_create, RingCreate);
 DEFINE_HOOK(&dMw_c::dMw_ring_delete, RingDelete);
 DEFINE_HOOK(&dMw_DOWN_TRIGGER, DownTrigger);
 DEFINE_HOOK(&dMw_LEFT_TRIGGER, LeftTrigger);
+DEFINE_HOOK(&dMw_RIGHT_TRIGGER, RightTrigger);
+DEFINE_HOOK(&dMeterMap_c::isEnableDispMap, MapAvailability);
 DEFINE_HOOK(&dMeterMap_c::meter_map_move, MapMeterMove);
 DEFINE_HOOK(&dMeterMap_c::keyCheck, MapKeyCheck);
 DEFINE_HOOK(&dMeterMap_c::ctrlShowMap, MapShow);

@@ -38,6 +38,12 @@ void begin_hover_boots_toggle(daAlink_c* alink) {
 }
 
 bool begin_secondary_hawk_grass_use(daAlink_c* alink, u8 button) {
+    if (alink == nullptr || alink->checkWolf()) {
+        return false;
+    }
+    if (alink->mProcID == daAlink_c::PROC_GRASS_WHISTLE_WAIT) {
+        return true;
+    }
     if (!can_start_hawk_grass_whistle(alink)) {
         return false;
     }
@@ -52,7 +58,7 @@ bool begin_secondary_hawk_grass_use(daAlink_c* alink, u8 button) {
     }
 
     if (g_pendingHawkGrassUse != nullptr) {
-        return false;
+        return g_pendingHawkGrassUse == alink;
     }
     g_pendingHawkGrassUse = alink;
     g_pendingHawkGrassButton = button;

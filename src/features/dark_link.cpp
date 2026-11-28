@@ -483,26 +483,83 @@ void double_dark_link_incoming_damage(ModContext*, void* args, void* retval, voi
     *static_cast<f32*>(retval) *= 4.0f;
 }
 
-HookAction double_dark_link_sword_damage(ModContext*, void* args, void*, void*) {
-    auto* alink = mods::arg<daAlink_c*>(args, 0);
-    if (!g_darkLinkFormActive || alink == nullptr || alink->checkWolf()) {
-        return HOOK_CONTINUE;
+int64_t outgoing_damage_percent(
+    ConfigVarHandle handle, bool& readFailureReported, const char* warningMessage)
+{
+    int64_t percent = kOutgoingDamageDefaultPercent;
+    if (handle == 0 ||
+        svc_config->get_int(mod_ctx, handle, &percent) != MOD_OK)
+    {
+        if (!readFailureReported) {
+            svc_log->warn(mod_ctx, warningMessage);
+            readFailureReported = true;
+        }
+        return kOutgoingDamageDefaultPercent;
     }
 
-    mods::arg_ref<int>(args, 4) *= 4;
+    readFailureReported = false;
+    return std::clamp(
+        percent, kOutgoingDamageMinPercent, kOutgoingDamageMaxPercent);
+}
+
+int apply_outgoing_damage_modifiers(daAlink_c* alink, int damage) {
+    if (alink == nullptr || damage <= 0) {
+        return damage;
+    }
+
+    const bool darkLinkActive =
+        g_darkLinkFormActive && !alink->checkWolf();
+    const bool giantMaskActive = giant_mask_active_for_player(alink);
+    if (!darkLinkActive && !giantMaskActive) {
+        return damage;
+    }
+
+    int64_t scaleNumerator = 1;
+    int64_t scaleDenominator = 1;
+    if (darkLinkActive) {
+        scaleNumerator *= outgoing_damage_percent(
+            g_darkLinkOutgoingDamagePercent,
+            g_darkLinkOutgoingDamageConfigReadFailureReported,
+            "Could not read Dark Link outgoing damage setting; using 100%");
+        scaleDenominator *= 100;
+    }
+    if (giantMaskActive) {
+        scaleNumerator *= outgoing_damage_percent(
+            g_giantMaskOutgoingDamagePercent,
+            g_giantMaskOutgoingDamageConfigReadFailureReported,
+            "Could not read Giant's Mask outgoing damage setting; using 100%");
+        scaleDenominator *= 100;
+    }
+
+    const int64_t scaledDamage =
+        (static_cast<int64_t>(damage) * scaleNumerator +
+         scaleDenominator / 2) /
+        scaleDenominator;
+    return static_cast<int>(std::min(
+        scaledDamage, static_cast<int64_t>(std::numeric_limits<int>::max())));
+}
+
+HookAction apply_outgoing_sword_damage_modifiers(
+    ModContext*, void* args, void*, void*)
+{
+    auto* alink = mods::arg<daAlink_c*>(args, 0);
+    mods::arg_ref<int>(args, 4) =
+        apply_outgoing_damage_modifiers(alink, mods::arg<int>(args, 4));
     return HOOK_CONTINUE;
 }
 
-HookAction double_dark_link_cylinder_sword_damage(ModContext*, void* args, void*, void*) {
+HookAction apply_outgoing_cylinder_sword_damage_modifiers(
+    ModContext*, void* args, void*, void*)
+{
     auto* alink = mods::arg<daAlink_c*>(args, 0);
     constexpr u32 kSwordAttackTypes = AT_TYPE_NORMAL_SWORD | AT_TYPE_MASTER_SWORD;
-    if (!g_darkLinkFormActive || alink == nullptr || alink->checkWolf() ||
-        (mods::arg<u32>(args, 1) & kSwordAttackTypes) == 0)
+    if ((mods::arg<u32>(args, 1) & kSwordAttackTypes) == 0)
     {
         return HOOK_CONTINUE;
     }
 
-    mods::arg_ref<int>(args, 5) *= 4;
+    mods::arg_ref<int>(args, 5) =
+        apply_outgoing_damage_modifiers(alink, mods::arg<int>(args, 5));
     return HOOK_CONTINUE;
 }
 

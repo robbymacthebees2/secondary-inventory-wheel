@@ -9,6 +9,7 @@
 #include "mods/svc/save.h"
 #include "mods/svc/ui.h"
 #include "twilit_essentials/items.h"
+#include "twilit_essentials/collection.h"
 
 #include "JSystem/J3DGraphBase/J3DMaterial.h"
 #include "JSystem/J3DGraphBase/J3DPacket.h"
@@ -39,6 +40,8 @@
 #include "SSystem/SComponent/c_cc_d.h"
 #include "SSystem/SComponent/c_cc_s.h"
 #include "d/d_com_inf_game.h"
+#include "d/d_com_inf_actor.h"
+#include "d/d_msg_object.h"
 #include "d/d_lib.h"
 #include "d/d_meter2.h"
 #include "d/d_particle_name.h"
@@ -74,6 +77,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <limits>
 
 DEFINE_MOD();
 IMPORT_SERVICE(ConfigService, svc_config);
@@ -82,8 +86,9 @@ IMPORT_SERVICE(InterpService, svc_interp);
 IMPORT_SERVICE(LogService, svc_log);
 IMPORT_SERVICE(ResourceService, svc_resource);
 IMPORT_SERVICE(SaveService, svc_save);
-IMPORT_SERVICE(UiService, svc_ui);
+IMPORT_SERVICE_VERSION(UiService, svc_ui, 3u);
 IMPORT_OPTIONAL_SERVICE(TwilitEssentialsItemsService, svc_te_items);
+IMPORT_OPTIONAL_SERVICE(TwilitEssentialsCollectionService, svc_te_collection);
 
 namespace {
 
@@ -139,6 +144,7 @@ constexpr char kGiantMaskIconResource[] = "giant_mask.bti";
 constexpr char kHawkGrassIconResource[] = "hawk_grass.bti";
 constexpr char kShieldSurfIconResource[] = "shield_surf.bti";
 constexpr char kGoronTunicIconResource[] = "goron_tunic.bti";
+constexpr char kOcarinaSongIconResource[] = "music_note.bti";
 constexpr char kSecondaryAssignmentsBlobName[] = "secondaryAssignments";
 constexpr u8 kGoronTunicDisplayItem = dItemNo_WEAR_KOKIRI_e;
 constexpr u32 kHawkAttackType =
@@ -153,6 +159,9 @@ constexpr int64_t kRupeeMagnetDefaultRadiusPercent = 100;
 constexpr int64_t kRupeeMagnetMinRadiusPercent = 50;
 constexpr int64_t kRupeeMagnetMaxRadiusPercent = 300;
 constexpr f32 kRupeeMagnetBaseRadius = 300.0f;
+constexpr int64_t kOutgoingDamageDefaultPercent = 100;
+constexpr int64_t kOutgoingDamageMinPercent = 100;
+constexpr int64_t kOutgoingDamageMaxPercent = 1000;
 constexpr u32 kSitMusicBgmId = Z2BGM_MENU_SELECT;
 constexpr size_t kSitMusicOptionCount = 1;
 
@@ -217,6 +226,8 @@ ConfigVarHandle g_shieldSurfRBoost = 0;
 ConfigVarHandle g_rupeeMagnetEnabled = 0;
 ConfigVarHandle g_rupeeMagnetClawshotOrbs = 0;
 ConfigVarHandle g_rupeeMagnetRadiusPercent = 0;
+ConfigVarHandle g_darkLinkOutgoingDamagePercent = 0;
+ConfigVarHandle g_giantMaskOutgoingDamagePercent = 0;
 ConfigVarHandle g_sitMusicTrack = 0;
 ConfigVarHandle g_sitHealingEnabled = 0;
 ConfigVarHandle g_disableSpinnerSurfaceBounce = 0;
@@ -266,6 +277,8 @@ bool g_darkLinkFormActive = false;
 bool g_giantMaskActive = false;
 bool g_giantMaskPhaseRequested = false;
 bool g_giantMaskArchiveLoaded = false;
+bool g_darkLinkOutgoingDamageConfigReadFailureReported = false;
+bool g_giantMaskOutgoingDamageConfigReadFailureReported = false;
 bool g_giantMaskLoadFailed = false;
 request_of_phase_process_class g_giantMaskPhase{};
 JKRExpHeap* g_giantMaskHeap = nullptr;
@@ -325,6 +338,7 @@ bool g_hoverPlaneRaiseLeftBumperTriggered = false;
 bool g_hoverPlaneRaiseJumpActive = false;
 bool g_hoverPlaneRaiseJumpHasAscended = false;
 bool g_hoverPlaneRaiseJumpOnBoard = false;
+bool g_hoverPlaneRaiseGroundCheckTemporarilyDisabled = false;
 f32 g_hoverPlaneRaiseJumpPeakY = 0.0f;
 bool g_hoverGroundHeightValid = false;
 bool g_hoverLandingSequenceActive = false;
@@ -345,6 +359,8 @@ u32 g_hoverRippleEmitter = 0;
 bool g_hoverMagicEffectActive = false;
 std::array<std::array<u32, 3>, 2> g_hoverMagicEmitters{};
 bool g_primaryRingOpen = false;
+bool g_duskItemRingOpen = false;
+bool g_hoverPlaneMenuQueryFailureReported = false;
 bool g_pendingPrimaryItemSync = false;
 bool g_deletingSecondaryRing = false;
 bool g_hoverBootsTransitionPending = false;
@@ -411,6 +427,7 @@ std::array<u8, MAX_SELECT_ITEM> g_secondaryAlternateSelectedItems = [] {
 }();
 bool g_twilitItemsActive = false;
 bool g_twilitItemsRegistrationPending = false;
+bool g_twilitItemsSettingEnabled = true;
 std::array<u8, kSecondaryWheelSlotCount> g_secondaryWheelSlotIds{};
 std::array<f32, kSecondaryWheelSlotCount> g_secondaryWheelSlotPosX{};
 std::array<f32, kSecondaryWheelSlotCount> g_secondaryWheelSlotPosY{};
@@ -448,6 +465,7 @@ bool twilit_item_assigned_to_button(int button);
 bool twilit_item_id_assigned_to_button(u8 itemId, int button);
 bool use_secondary_item(daAlink_c* alink, u8 itemId, int button);
 bool start_ocarina_whistle(daAlink_c* alink, u8 button);
+bool giant_mask_active_for_player(const daAlink_c* player);
 
 // Feature modules share this translation unit's private state and hook declarations.
 #include "features/core_helpers.cpp"
@@ -469,9 +487,22 @@ bool start_ocarina_whistle(daAlink_c* alink, u8 button);
 #include "features/ice_arrow.cpp"
 #include "features/lens_of_truth.cpp"
 #include "features/truth_mask.cpp"
+#include "features/twilit_collection.cpp"
 #include "features/twilit_items.cpp"
 
+#define ADD_POST_WITH_OPTIONS(HookType, callback, options)                                         \
+    do {                                                                                           \
+        const ModResult hookResult = mods::hook::add_post<HookType>(callback, options);             \
+        if (hookResult != MOD_OK) {                                                                \
+            svc_log->error(mod_ctx, "failed to install secondary wheel hook");                   \
+            return hookResult;                                                                     \
+        }                                                                                          \
+    } while (false)
+
 ModResult install_hooks() {
+    HookOptions ocarinaInputHookOptions = HOOK_OPTIONS_INIT;
+    ocarinaInputHookOptions.priority = std::numeric_limits<s32>::max();
+
     ADD_PRE(OpenExplain, suppress_secondary_explain);
     ADD_POST(SetNameString, name_secondary_item);
     ADD_PRE(RingSetSelectItem, prepare_secondary_equip_icon);
@@ -487,7 +518,10 @@ ModResult install_hooks() {
     ADD_POST(SetWaterY, treat_water_as_surface_with_hover_boots);
     ADD_POST(SetRoomInfo, maintain_lava_ground);
     ADD_POST(SetRoomInfo, maintain_hover_water_surface);
+    ADD_PRE(AutoGroundHit, preserve_hover_plane_raise_takeoff);
     ADD_POST(AutoGroundHit, maintain_hover_height);
+    ADD_PRE(PlayerExecute, prepare_hover_plane_raise_ground_check);
+    ADD_POST(PlayerExecute, finish_hover_plane_raise_ground_check);
     ADD_POST(PlayerExecute, disable_hover_boots_for_wolf);
     ADD_PRE(GetGroundAngle, flatten_hover_water_ground_angle);
     ADD_PRE(GetSlidePolygon, suppress_submerged_water_slide_polygon);
@@ -503,25 +537,21 @@ ModResult install_hooks() {
     ADD_PRE(SetSandShapeOffset, prepare_lava_sinking);
     ADD_PRE(CheckWaterPolygonUnder, suppress_lava_submersion);
     ADD_PRE(CheckPolyDamage, suppress_lava_damage);
-    ADD_PRE(ProcDamageInit, suppress_twilight_ward_hit_stun);
+    ADD_PRE(ProcDamageInit, suppress_twilight_ward_object_hit_stun);
     ADD_PRE(ProcCoLargeDamageInit, prevent_shield_surf_collision_knockoff);
-    ADD_PRE(ProcCoLargeDamageInit, suppress_twilight_ward_hit_stun);
-    ADD_PRE(ProcLargeDamageUpInit, suppress_twilight_ward_hit_stun);
-    ADD_PRE(ProcCoLargeDamageWallInit, suppress_twilight_ward_hit_stun);
-    ADD_PRE(ProcCoPolyDamageInit, suppress_twilight_ward_hit_stun);
-    ADD_PRE(ProcCoElecDamageInit, suppress_twilight_ward_hit_stun);
-    ADD_PRE(ProcGuardBreakInit, suppress_twilight_ward_hit_stun);
-    ADD_PRE(ProcHorseDamageInit, suppress_twilight_ward_hit_stun);
-    ADD_PRE(ProcSwimDamageInit, suppress_twilight_ward_hit_stun);
+    ADD_PRE(ProcCoLargeDamageInit, suppress_twilight_ward_large_hit_stun);
     ADD_PRE(SetHeavyBoots, handle_hover_boots_heavy_toggle);
     ADD_POST(SetStickData, update_secondary_assigned_item_input);
     ADD_POST(SetStickData, suppress_sit_stick_input);
-    ADD_POST(SetStickDataOcarina, handle_ocarina_input);
-    ADD_POST(CpadRead, activate_pending_ocarina_before_player_input);
-    ADD_POST(CpadRead, handle_ocarina_input);
+    ADD_POST_WITH_OPTIONS(
+        SetStickDataOcarina, suppress_ocarina_input_after_stick_data, &ocarinaInputHookOptions);
+    ADD_POST_WITH_OPTIONS(
+        CpadRead, activate_pending_ocarina_before_player_input, &ocarinaInputHookOptions);
+    ADD_POST_WITH_OPTIONS(CpadRead, handle_ocarina_input, &ocarinaInputHookOptions);
     ADD_POST(PlayerExecute, activate_pending_ocarina_after_player_execute);
     ADD_PRE(OcarinaCheckDamageAction, suppress_ocarina_damage);
     ADD_PRE(OcarinaGrassWhistleWait, update_ocarina_whistle_wait);
+    ADD_POST(OcarinaGrassWhistleWait, finish_ocarina_failure_dialogue);
     ADD_PRE(CheckSnowCode, allow_shield_surf_on_any_ground);
     ADD_PRE(CheckShieldDraw, suppress_player_shield_draw_during_surf);
     ADD_PRE(CheckNextActionBow, suppress_bow_action_during_shield_surf);
@@ -543,7 +573,9 @@ ModResult install_hooks() {
     ADD_POST(ExtraButtonsRingSwap, swap_secondary_assignments_on_ring_wait);
     ADD_PRE(DownTrigger, remap_down_trigger);
     ADD_PRE(LeftTrigger, remap_left_trigger);
+    ADD_PRE(RightTrigger, suppress_throne_room_map_right_trigger);
 
+    ADD_PRE(MapAvailability, suppress_throne_room_map);
     ADD_PRE(MapMeterMove, begin_map_input);
     ADD_POST(MapMeterMove, end_map_input);
     ADD_PRE(MapKeyCheck, begin_map_input);
@@ -608,8 +640,8 @@ ModResult install_hooks() {
     ADD_PRE(MaterialDiff, apply_dark_link_material_diff);
     ADD_PRE(ShapeDraw, apply_dark_link_terminal_output_before_shape_draw);
     ADD_POST(DamageMagnification, double_dark_link_incoming_damage);
-    ADD_PRE(SwordAtParam, double_dark_link_sword_damage);
-    ADD_PRE(CylinderAtParam, double_dark_link_cylinder_sword_damage);
+    ADD_PRE(SwordAtParam, apply_outgoing_sword_damage_modifiers);
+    ADD_PRE(CylinderAtParam, apply_outgoing_cylinder_sword_damage_modifiers);
     ADD_POST(ModelDraw, restore_dark_link_model_after_draw);
     ADD_POST(ModelCalc, update_hover_magic_after_model_calc);
     ADD_POST(SetWaterDropColor, tint_goron_tunic);
@@ -620,6 +652,7 @@ ModResult install_hooks() {
 
 #undef ADD_PRE
 #undef ADD_POST
+#undef ADD_POST_WITH_OPTIONS
 
 }  // namespace
 
@@ -629,6 +662,9 @@ MOD_EXPORT ModResult mod_initialize(ModError* error) {
     (void)&mod_meta_import_svc_te_items;
     g_darkLinkFormActive = false;
     g_darkLinkFormBlend = 0.0f;
+    g_darkLinkOutgoingDamageConfigReadFailureReported = false;
+    g_giantMaskOutgoingDamageConfigReadFailureReported = false;
+    g_hoverPlaneMenuQueryFailureReported = false;
     g_shieldSurfActive = false;
     g_shieldSurfStartPending = false;
     g_shieldSurfDismountPending = false;
@@ -813,6 +849,28 @@ MOD_EXPORT ModResult mod_initialize(ModError* error) {
     }
 
     config = CONFIG_VAR_DESC_INIT;
+    config.name = "darkLinkOutgoingDamagePercent";
+    config.type = CONFIG_VAR_INT;
+    config.default_int = kOutgoingDamageDefaultPercent;
+    result = svc_config->register_var(
+        mod_ctx, &config, &g_darkLinkOutgoingDamagePercent);
+    if (result != MOD_OK) {
+        svc_log->error(mod_ctx, "failed to register Dark Link outgoing damage setting");
+        return result;
+    }
+
+    config = CONFIG_VAR_DESC_INIT;
+    config.name = "giantMaskOutgoingDamagePercent";
+    config.type = CONFIG_VAR_INT;
+    config.default_int = kOutgoingDamageDefaultPercent;
+    result = svc_config->register_var(
+        mod_ctx, &config, &g_giantMaskOutgoingDamagePercent);
+    if (result != MOD_OK) {
+        svc_log->error(mod_ctx, "failed to register Giant's Mask outgoing damage setting");
+        return result;
+    }
+
+    config = CONFIG_VAR_DESC_INIT;
     config.name = "sitMusicTrack";
     config.type = CONFIG_VAR_INT;
     config.default_int = 0;
@@ -876,6 +934,7 @@ MOD_EXPORT ModResult mod_initialize(ModError* error) {
     }
     restore_secondary_items_for_save(mod_ctx, 0, nullptr);
     register_twilit_essentials_items();
+    register_ocarina_song_collection_slot();
 
     UiModsPanelDesc panel = UI_MODS_PANEL_DESC_INIT;
     panel.build = build_panel;
@@ -904,11 +963,8 @@ MOD_EXPORT ModResult mod_initialize(ModError* error) {
 }
 
 MOD_EXPORT ModResult mod_update(ModError*) {
-    if (g_twilitItemsRegistrationPending && svc_te_items != nullptr) {
-        svc_log->info(
-            mod_ctx, "Twilit Essentials item service became available; retrying item registration");
-        register_twilit_essentials_items();
-    }
+    update_twilit_essentials_items();
+    update_ocarina_song_collection_slot();
     if (mDoCPd_c::getTrigZ(PAD_1) == 0) {
         g_secondaryExtraButtonsSwapHandled = false;
     }
@@ -947,6 +1003,7 @@ MOD_EXPORT ModResult mod_update(ModError*) {
 
 MOD_EXPORT ModResult mod_shutdown(ModError*) {
     exit_ocarina_mode(static_cast<daAlink_c*>(dComIfGp_getLinkPlayer()));
+    unregister_ocarina_song_collection_slot();
     unregister_twilit_essentials_items();
     fire_sphere::stop_effect();
     nayru_love::cancel();
@@ -1037,6 +1094,7 @@ MOD_EXPORT ModResult mod_shutdown(ModError*) {
     g_hoverRippleEmitter = 0;
     stop_hover_magic_effects();
     g_primaryRingOpen = false;
+    g_duskItemRingOpen = false;
     g_pendingPrimaryItemSync = false;
     g_deletingSecondaryRing = false;
     g_hoverBootsTransitionPending = false;

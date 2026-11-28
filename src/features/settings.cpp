@@ -44,9 +44,9 @@ ModResult build_panel(ModContext*, UiElementHandle panel, void*, ModError*) {
         "this does not connect to the internet. The Modded page appears after an item registers. "
         "Assign items there; existing legacy-wheel assignments are not transferred. If the "
         "service is unavailable or registration fails, the legacy wheel remains active. The mod "
-        "retries if its optional service import resolves after startup. Restart the game after "
-        "changing this setting. Twilit Essentials assignments do not switch with Extra Buttons' "
-        "alternate X/Y item sets.";
+        "retries if its optional service import resolves after startup. Changing this setting "
+        "switches between the Modded page and legacy wheel immediately. Twilit Essentials "
+        "assignments do not switch with Extra Buttons' alternate X/Y item sets.";
     control.binding = UI_BINDING_CONFIG_VAR;
     control.config_var = g_useTwilitEssentialsItems;
     result = svc_ui->pane_add_control(mod_ctx, panel, &control, nullptr);
@@ -58,11 +58,11 @@ ModResult build_panel(ModContext*, UiElementHandle panel, void*, ModError*) {
     control.kind = UI_CONTROL_DROPDOWN;
     control.label = "Raise Hover Boots plane button";
     control.help_rml =
-        "While Hover Boots are active and Link is standing on the hover plane, press this button "
-        "to jump. The plane automatically rises to Link's jump peak. While Shield Surfing on the "
-        "Hover Boots plane, the same button starts a board jump and raises the plane to its peak. "
-        "L1 uses the gamepad's L1 input; L2 uses the game's vanilla L trigger. Outside these "
-        "conditions, the button keeps its normal action.";
+        "While Hover Boots are active, press this button while standing on solid ground or the "
+        "hover plane to jump; the plane automatically rises to Link's jump peak. While Shield "
+        "Surfing on the Hover Boots plane, the same button starts a board jump and raises the plane "
+        "to its peak. Menus and dialogue block this action. L1 uses the gamepad's L1 input; L2 uses "
+        "the game's vanilla L trigger. Outside these conditions, the button keeps its normal action.";
     control.binding = UI_BINDING_CONFIG_VAR;
     control.config_var = g_hoverPlaneRaiseBinding;
     control.options = kHoverPlaneRaiseButtonOptions;
@@ -131,9 +131,10 @@ ModResult build_panel(ModContext*, UiElementHandle panel, void*, ModError*) {
     control.kind = UI_CONTROL_TOGGLE;
     control.label = "Twilight Ward (Magic Armor)";
     control.help_rml =
-        "When Magic Armor is worn, hits still deal damage but do not interrupt Link, stun him, "
-        "or knock him back. The normal game handling remains active while Link is sinking in "
-        "quicksand or lava.";
+        "When Magic Armor is worn, combat hits still deal damage but do not interrupt Link, "
+        "stun him, or knock him back. When rupees are exhausted, normal hit and death handling "
+        "takes priority. Environmental damage and void, quicksand, and lava-return handling "
+        "remain under the game's normal behavior.";
     control.binding = UI_BINDING_CONFIG_VAR;
     control.config_var = g_twilightWard;
     result = svc_ui->pane_add_control(mod_ctx, panel, &control, nullptr);
@@ -255,6 +256,41 @@ ModResult build_panel(ModContext*, UiElementHandle panel, void*, ModError*) {
     control.config_var = g_rupeeMagnetRadiusPercent;
     control.min = kRupeeMagnetMinRadiusPercent;
     control.max = kRupeeMagnetMaxRadiusPercent;
+    control.step = 25;
+    control.suffix = "%";
+    result = svc_ui->pane_add_control(mod_ctx, panel, &control, nullptr);
+    if (result != MOD_OK) {
+        return result;
+    }
+
+    control = UI_CONTROL_DESC_INIT;
+    control.kind = UI_CONTROL_NUMBER;
+    control.label = "Dark Link outgoing damage";
+    control.help_rml =
+        "Set Dark Link Form's outgoing sword damage from 100% (normal damage) "
+        "to 1000% (10x damage).";
+    control.binding = UI_BINDING_CONFIG_VAR;
+    control.config_var = g_darkLinkOutgoingDamagePercent;
+    control.min = kOutgoingDamageMinPercent;
+    control.max = kOutgoingDamageMaxPercent;
+    control.step = 25;
+    control.suffix = "%";
+    result = svc_ui->pane_add_control(mod_ctx, panel, &control, nullptr);
+    if (result != MOD_OK) {
+        return result;
+    }
+
+    control = UI_CONTROL_DESC_INIT;
+    control.kind = UI_CONTROL_NUMBER;
+    control.label = "Giant's Mask outgoing damage";
+    control.help_rml =
+        "Set Giant's Mask's outgoing sword damage from 100% (normal damage) "
+        "to 1000% (10x damage). When Dark Link Form and Giant's Mask are both "
+        "active, their damage modifiers multiply.";
+    control.binding = UI_BINDING_CONFIG_VAR;
+    control.config_var = g_giantMaskOutgoingDamagePercent;
+    control.min = kOutgoingDamageMinPercent;
+    control.max = kOutgoingDamageMaxPercent;
     control.step = 25;
     control.suffix = "%";
     return svc_ui->pane_add_control(mod_ctx, panel, &control, nullptr);

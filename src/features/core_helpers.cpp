@@ -345,6 +345,9 @@ void reset_hawk_grass_resource_load() {
 }
 
 int begin_hawk_grass_whistle(daAlink_c* alink, u8 button) {
+    if (alink != nullptr && alink->mProcID == daAlink_c::PROC_GRASS_WHISTLE_WAIT) {
+        return 1;
+    }
     if (!can_start_hawk_grass_whistle(alink)) {
         return 0;
     }
