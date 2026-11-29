@@ -4,7 +4,9 @@ namespace {
 DEFINE_HOOK(&daAlink_c::checkDamageAction, NayruLoveDamageAction);
 
 constexpr u16 kBarrierDurationFrames = 10 * 30;
-constexpr u16 kCooldownDurationFrames = 20 * 30;
+constexpr int64_t kDefaultCooldownSeconds = 5;
+constexpr int64_t kMinimumCooldownSeconds = 1;
+constexpr int64_t kMaximumCooldownSeconds = 60;
 constexpr size_t kBarrierEmitterCount = 12;
 
 const GXColor kBreakPrimColor = {220, 248, 255, 255};
@@ -24,20 +26,26 @@ bool g_active = false;
 fpc_ProcID g_ownerId = fpcM_ERROR_PROCESS_ID_e;
 u16 g_activeFrames = 0;
 u16 g_cooldownFrames = 0;
-bool g_cooldownConfigReadFailureReported = false;
+bool g_cooldownConfigReadFailureLogged = false;
 std::array<BarrierEmitter, kBarrierEmitterCount> g_barrierEmitters{};
 
-bool cooldown_disabled() {
-    bool disabled = false;
-    if (svc_config->get_bool(mod_ctx, g_nayruLoveCooldownDisabled, &disabled) != MOD_OK) {
-        if (!g_cooldownConfigReadFailureReported) {
+u16 cooldown_duration_frames() {
+    int64_t seconds = kDefaultCooldownSeconds;
+    if (g_nayruLoveCooldownSeconds == 0 ||
+        svc_config->get_int(mod_ctx, g_nayruLoveCooldownSeconds, &seconds) != MOD_OK)
+    {
+        if (!g_cooldownConfigReadFailureLogged) {
             svc_log->error(mod_ctx, "failed to read Nayru's Love cooldown setting");
-            g_cooldownConfigReadFailureReported = true;
+            g_cooldownConfigReadFailureLogged = true;
         }
-        return false;
+        seconds = kDefaultCooldownSeconds;
+    } else {
+        g_cooldownConfigReadFailureLogged = false;
     }
-    g_cooldownConfigReadFailureReported = false;
-    return disabled;
+
+    seconds = std::clamp(
+        seconds, kMinimumCooldownSeconds, kMaximumCooldownSeconds);
+    return static_cast<u16>(seconds * 30);
 }
 
 void stop_emitters() {
@@ -58,10 +66,9 @@ void stop_barrier(bool startCooldown) {
     g_active = false;
     g_ownerId = fpcM_ERROR_PROCESS_ID_e;
     g_activeFrames = 0;
-    const bool disableCooldown = cooldown_disabled();
-    if (startCooldown && !disableCooldown) {
-        g_cooldownFrames = kCooldownDurationFrames;
-    } else if (disableCooldown) {
+    if (startCooldown) {
+        g_cooldownFrames = cooldown_duration_frames();
+    } else {
         g_cooldownFrames = 0;
     }
 }
@@ -202,7 +209,7 @@ void begin_nayru_love_use(daAlink_c* player) {
     if (player->checkWolf() || player->checkEventRun()) {
         return;
     }
-    if (!cooldown_disabled() && g_cooldownFrames != 0) {
+    if (g_cooldownFrames != 0) {
         player->seStartSystem(Z2SE_SYS_ERROR);
         svc_log->info(mod_ctx, "Nayru's Love is recharging");
         return;

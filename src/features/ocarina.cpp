@@ -612,10 +612,41 @@ void begin_ocarina_nothing_happened_dialogue(daAlink_c* alink) {
     g_ocarinaFailureDialogueActive = true;
 }
 
-bool activate_ocarina_whistle(daAlink_c* alink, u8 button) {
+bool can_start_ocarina_whistle(const daAlink_c* alink) {
     if (alink == nullptr || alink->checkWolf() || alink->checkEventRun() ||
-        (alink->mProcID != daAlink_c::PROC_WAIT &&
-         alink->mProcID != daAlink_c::PROC_MOVE))
+        alink->checkBoardRide() ||
+        alink->checkModeFlg(daAlink_c::MODE_SWIMMING) ||
+        alink->checkNoResetFlg0(daAlink_c::FLG0_WATER_IN_MOVE))
+    {
+        return false;
+    }
+
+    if (alink->mProcID == daAlink_c::PROC_WAIT ||
+        alink->mProcID == daAlink_c::PROC_MOVE ||
+        is_hover_boots_hovering(alink))
+    {
+        return true;
+    }
+
+    if (alink->mLinkAcch.ChkGroundHit()) {
+        return false;
+    }
+
+    switch (alink->mProcID) {
+    case daAlink_c::PROC_AUTO_JUMP:
+    case daAlink_c::PROC_DIVE_JUMP:
+    case daAlink_c::PROC_ROLL_JUMP:
+    case daAlink_c::PROC_FALL:
+    case daAlink_c::PROC_SMALL_JUMP:
+    case daAlink_c::PROC_BACK_JUMP:
+        return true;
+    default:
+        return false;
+    }
+}
+
+bool activate_ocarina_whistle(daAlink_c* alink, u8 button) {
+    if (!can_start_ocarina_whistle(alink))
     {
         return false;
     }
@@ -655,10 +686,7 @@ bool activate_ocarina_whistle(daAlink_c* alink, u8 button) {
 }
 
 bool start_ocarina_whistle(daAlink_c* alink, u8 button) {
-    if (alink == nullptr || alink->checkWolf() || alink->checkEventRun() ||
-        (alink->mProcID != daAlink_c::PROC_WAIT &&
-         alink->mProcID != daAlink_c::PROC_MOVE))
-    {
+    if (!can_start_ocarina_whistle(alink)) {
         return false;
     }
 
@@ -680,9 +708,7 @@ void activate_pending_ocarina(daAlink_c* alink) {
         return;
     }
 
-    if (alink->mProcID != daAlink_c::PROC_WAIT &&
-        alink->mProcID != daAlink_c::PROC_MOVE)
-    {
+    if (!can_start_ocarina_whistle(alink)) {
         return;
     }
 

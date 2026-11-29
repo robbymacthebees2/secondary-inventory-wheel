@@ -1,3 +1,9 @@
+# Robin's Wheel and Tweaks v3.5.2
+
+- Made the Ocarina usable during safe jump and fall states through Twilit Essentials' normal X/Y/Z item slots and Quick Access, while keeping it unavailable during swimming and Shield Surfing.
+- Added an option to double Ball and Chain swing speed.
+- Added a configurable Nayru's Love cooldown from 1 to 60 seconds, defaulting to 5 seconds.
+
 # Robin's Wheel and Tweaks v3.5.1
 
 - Added items to TE Quick Access.

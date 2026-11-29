@@ -308,6 +308,34 @@ ModResult build_panel(ModContext*, UiElementHandle panel, void*, ModError*) {
     }
 
     control = UI_CONTROL_DESC_INIT;
+    control.kind = UI_CONTROL_TOGGLE;
+    control.label = "Double Ball and Chain swing speed";
+    control.help_rml =
+        "Double the animation speed while Link swings the Ball and Chain. Disabled by default.";
+    control.binding = UI_BINDING_CONFIG_VAR;
+    control.config_var = g_doubleBallAndChainSwingSpeed;
+    result = svc_ui->pane_add_control(mod_ctx, panel, &control, nullptr);
+    if (result != MOD_OK) {
+        return result;
+    }
+
+    control = UI_CONTROL_DESC_INIT;
+    control.kind = UI_CONTROL_NUMBER;
+    control.label = "Nayru's Love cooldown";
+    control.help_rml =
+        "Set the cooldown after Nayru's Love ends. The default is 5 seconds; range is 1–60 seconds.";
+    control.binding = UI_BINDING_CONFIG_VAR;
+    control.config_var = g_nayruLoveCooldownSeconds;
+    control.min = 1;
+    control.max = 60;
+    control.step = 1;
+    control.suffix = " s";
+    result = svc_ui->pane_add_control(mod_ctx, panel, &control, nullptr);
+    if (result != MOD_OK) {
+        return result;
+    }
+
+    control = UI_CONTROL_DESC_INIT;
     control.kind = UI_CONTROL_NUMBER;
     control.label = "Dark Link outgoing damage";
     control.help_rml =

@@ -254,7 +254,8 @@ ConfigVarHandle g_sitMusicTrack = 0;
 ConfigVarHandle g_sitHealingEnabled = 0;
 ConfigVarHandle g_disableSpinnerSurfaceBounce = 0;
 ConfigVarHandle g_spinnerAttackAlwaysActive = 0;
-ConfigVarHandle g_nayruLoveCooldownDisabled = 0;
+ConfigVarHandle g_nayruLoveCooldownSeconds = 0;
+ConfigVarHandle g_doubleBallAndChainSwingSpeed = 0;
 std::array<std::array<char, 48>, kSitMusicOptionCount> g_sitMusicOptionLabelStorage{};
 std::array<const char*, kSitMusicOptionCount> g_sitMusicOptionLabels{};
 bool g_sitMusicOptionsInitialized = false;
@@ -545,6 +546,7 @@ namespace {
 #include "features/ocarina_song_guide.cpp"
 #include "features/twilit_items.cpp"
 #include "features/twilit_quick_access.cpp"
+#include "features/iron_ball.cpp"
 #include "features/manual_jump.cpp"
 
 #define ADD_POST_WITH_OPTIONS(HookType, callback, options)                                         \
@@ -898,13 +900,24 @@ MOD_EXPORT ModResult mod_initialize(ModError* error) {
     }
 
     config = CONFIG_VAR_DESC_INIT;
-    config.name = "nayruLoveCooldownDisabled";
+    config.name = "nayruLoveCooldownSeconds";
+    config.type = CONFIG_VAR_INT;
+    config.default_int = 5;
+    result = svc_config->register_var(
+        mod_ctx, &config, &g_nayruLoveCooldownSeconds);
+    if (result != MOD_OK) {
+        svc_log->error(mod_ctx, "failed to register Nayru's Love cooldown setting");
+        return result;
+    }
+
+    config = CONFIG_VAR_DESC_INIT;
+    config.name = "doubleBallAndChainSwingSpeed";
     config.type = CONFIG_VAR_BOOL;
     config.default_bool = false;
     result = svc_config->register_var(
-        mod_ctx, &config, &g_nayruLoveCooldownDisabled);
+        mod_ctx, &config, &g_doubleBallAndChainSwingSpeed);
     if (result != MOD_OK) {
-        svc_log->error(mod_ctx, "failed to register Nayru's Love cooldown setting");
+        svc_log->error(mod_ctx, "failed to register Ball and Chain swing-speed setting");
         return result;
     }
 
@@ -1093,6 +1106,7 @@ MOD_EXPORT ModResult mod_update(ModError*) {
     }
     dawnlight::tick_dark_veil(
         daAlink_getAlinkActorClass(), g_darkLinkFormActive);
+    update_ball_and_chain_swing_speed();
     update_sit_action();
     update_ocarina();
     update_sit_music();

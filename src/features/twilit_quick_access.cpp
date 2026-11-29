@@ -13,6 +13,7 @@ uint32_t quick_access_item_usable_in_air(u8 itemId) {
     case kNayruLoveItem:
     case kGiantMaskItem:
     case kGoronTunicItemId:
+    case kOcarinaItemId:
         return 1u;
     default:
         return 0u;
