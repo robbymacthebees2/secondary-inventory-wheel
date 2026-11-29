@@ -5,6 +5,127 @@ bool g_shieldSurfHoverPlaneGroundAwayWasSet = false;
 f32 g_shieldSurfHoverPlanePreviousGroundHeight = -G_CM3D_F_INF;
 cBgS_PolyInfo g_shieldSurfPreviousGroundPolygon;
 
+DEFINE_HOOK(&mDoExt_modelUpdateDL, ShieldSurfMirrorModelUpdate);
+DEFINE_HOOK(&mDoExt_modelEntryDL, ShieldSurfMirrorModelEntry);
+
+bool s_twiliMirrorShieldEquipped = false;
+J3DModel* s_twiliMirrorShieldModel = nullptr;
+bool s_twiliMirrorShieldSeenLastFrame = false;
+bool s_drawingTwiliMirrorShieldOnBoard = false;
+
+void reset_shield_surf_mirror_observation() {
+    s_twiliMirrorShieldEquipped = false;
+    s_twiliMirrorShieldModel = nullptr;
+    s_twiliMirrorShieldSeenLastFrame = false;
+    s_drawingTwiliMirrorShieldOnBoard = false;
+}
+
+HookAction begin_shield_surf_mirror_observation_frame(
+    ModContext*, void*, void*, void*)
+{
+    if (!s_twiliMirrorShieldSeenLastFrame && !g_shieldSurfActive) {
+        s_twiliMirrorShieldEquipped = false;
+        s_twiliMirrorShieldModel = nullptr;
+    }
+    s_twiliMirrorShieldSeenLastFrame = false;
+    return HOOK_CONTINUE;
+}
+
+bool is_twili_mirror_shield_model(J3DModel* model) {
+    if (model == nullptr || model->getModelData() == nullptr) {
+        return false;
+    }
+    auto* textureNames = model->getModelData()->getTextureName();
+    const ResNTAB* table =
+        textureNames == nullptr ? nullptr : textureNames->getResNameTable();
+    if (table == nullptr) {
+        return false;
+    }
+
+    for (u16 index = 0; index < table->mEntryNum; ++index) {
+        const char* name = textureNames->getName(index);
+        if (name != nullptr && std::strstr(name, "mirror_parallax") != nullptr) {
+            return true;
+        }
+    }
+    return false;
+}
+
+daObjIceLeaf_c* shield_surf_board_for_draw() {
+    if (g_shieldSurfBoardId == fpcM_ERROR_PROCESS_ID_e) {
+        return nullptr;
+    }
+    auto* board = static_cast<daObjIceLeaf_c*>(
+        fopAcM_SearchByID(g_shieldSurfBoardId));
+    return board != nullptr && board->mpModel != nullptr ? board : nullptr;
+}
+
+bool set_model_to_shield_surf_board(J3DModel* model, Mtx& originalMatrix) {
+    auto* board = shield_surf_board_for_draw();
+    if (model == nullptr || board == nullptr) {
+        return false;
+    }
+
+    MTXCopy(model->getBaseTRMtx(), originalMatrix);
+    mDoMtx_stack_c::copy(board->mpModel->getBaseTRMtx());
+    mDoMtx_stack_c::XrotM(0x4000);
+    mDoMtx_stack_c::ZrotM(0x8000);
+    Mtx surfMatrix;
+    MTXCopy(mDoMtx_stack_c::get(), surfMatrix);
+    surfMatrix[1][3] += kShieldSurfBoardRaise;
+    model->setBaseTRMtx(surfMatrix);
+
+    dKy_tevstr_c tevStr{};
+    g_env_light.settingTevStruct(0, &board->current.pos, &tevStr);
+    g_env_light.setLightTevColorType_MAJI(model, &tevStr);
+    return true;
+}
+
+HookAction before_shield_surf_mirror_model_draw(ModContext*, void* args, void*, void*) {
+    J3DModel* model = args == nullptr ? nullptr : mods::arg<J3DModel*>(args, 0);
+    const bool isMirrorShieldModel = is_twili_mirror_shield_model(model);
+    if (isMirrorShieldModel && !s_drawingTwiliMirrorShieldOnBoard) {
+        s_twiliMirrorShieldModel = model;
+        s_twiliMirrorShieldEquipped = true;
+        s_twiliMirrorShieldSeenLastFrame = true;
+    }
+
+    auto* link = daAlink_getAlinkActorClass();
+    if (isMirrorShieldModel && g_shieldSurfActive && link != nullptr &&
+        link->checkBoardRide() && model == s_twiliMirrorShieldModel &&
+        !s_drawingTwiliMirrorShieldOnBoard)
+    {
+        return HOOK_SKIP_ORIGINAL;
+    }
+    return HOOK_CONTINUE;
+}
+
+bool draw_twili_mirror_shield_on_board(J3DModel* model) {
+    Mtx originalMatrix;
+    if (!set_model_to_shield_surf_board(model, originalMatrix)) {
+        return false;
+    }
+
+    s_drawingTwiliMirrorShieldOnBoard = true;
+    mDoExt_modelUpdateDL(model);
+    s_drawingTwiliMirrorShieldOnBoard = false;
+    model->setBaseTRMtx(originalMatrix);
+    return true;
+}
+
+void clear_shield_surf_mirror_observation_after_scene_change(
+    ModContext*, void*, void*, void*)
+{
+    reset_shield_surf_mirror_observation();
+}
+
+bool shield_surf_has_equipped_shield(daAlink_c* alink) {
+    return alink != nullptr &&
+        ((dComIfGs_getSelectEquipShield() != dItemNo_NONE_e &&
+             alink->mShieldModel != nullptr) ||
+            s_twiliMirrorShieldEquipped);
+}
+
 void delete_shield_surf_board() {
     if (g_shieldSurfBoardId != fpcM_ERROR_PROCESS_ID_e) {
         auto* board = static_cast<daObjIceLeaf_c*>(
@@ -212,9 +333,7 @@ void request_shield_surf_toggle(daAlink_c* alink) {
                      "plane and not riding");
         return;
     }
-    if (dComIfGs_getSelectEquipShield() == dItemNo_NONE_e ||
-        alink->mShieldModel == nullptr)
-    {
+    if (!shield_surf_has_equipped_shield(alink)) {
         svc_log->warn(mod_ctx, "Shield Surf requires an equipped shield");
         return;
     }
@@ -249,8 +368,7 @@ void process_shield_surf_transition(ModContext*, void* args, void*, void*) {
     }
     if (alink->checkWolf() || alink->checkEventRun() || alink->checkRideOn() ||
         !has_shield_surf_surface(alink) ||
-        dComIfGs_getSelectEquipShield() == dItemNo_NONE_e ||
-        alink->mShieldModel == nullptr)
+        !shield_surf_has_equipped_shield(alink))
     {
         g_shieldSurfStartPending = false;
         g_shieldSurfHoverPlaneActive = false;
@@ -522,9 +640,19 @@ HookAction draw_shield_surf_on_native_board(
 
     auto* alink = static_cast<daAlink_c*>(dComIfGp_getLinkPlayer());
     if (alink == nullptr || !alink->checkBoardRide() ||
-        dComIfGs_getSelectEquipShield() == dItemNo_NONE_e ||
-        alink->mShieldModel == nullptr)
+        !shield_surf_has_equipped_shield(alink))
     {
+        return HOOK_SKIP_ORIGINAL;
+    }
+
+    if (s_twiliMirrorShieldEquipped) {
+        if (s_twiliMirrorShieldModel != nullptr) {
+            draw_twili_mirror_shield_on_board(s_twiliMirrorShieldModel);
+        }
+        return HOOK_SKIP_ORIGINAL;
+    }
+
+    if (alink->mShieldModel == nullptr) {
         return HOOK_SKIP_ORIGINAL;
     }
 

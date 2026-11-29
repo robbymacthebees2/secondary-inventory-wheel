@@ -14,6 +14,9 @@ enum class PendingOcarinaSong {
     OathToOrder,
     Storms,
     ZeldasLullaby,
+    MinuetOfForest,
+    NewWaveBossaNova,
+    ElegyOfEmptiness,
 };
 
 struct OcarinaStormWeatherSnapshot {
@@ -120,9 +123,38 @@ constexpr std::array<u32, 6> kZeldasLullabySequence = {{
     PAD_BUTTON_UP,
     PAD_BUTTON_RIGHT,
 }};
+constexpr std::array<u32, 6> kMinuetOfForestSequence = {{
+    PAD_BUTTON_A,
+    PAD_BUTTON_UP,
+    PAD_BUTTON_LEFT,
+    PAD_BUTTON_RIGHT,
+    PAD_BUTTON_LEFT,
+    PAD_BUTTON_RIGHT,
+}};
+constexpr std::array<u32, 7> kNewWaveBossaNovaSequence = {{
+    PAD_BUTTON_LEFT,
+    PAD_BUTTON_UP,
+    PAD_BUTTON_LEFT,
+    PAD_BUTTON_RIGHT,
+    PAD_BUTTON_DOWN,
+    PAD_BUTTON_LEFT,
+    PAD_BUTTON_RIGHT,
+}};
+constexpr std::array<u32, 7> kElegyOfEmptinessSequence = {{
+    PAD_BUTTON_RIGHT,
+    PAD_BUTTON_LEFT,
+    PAD_BUTTON_RIGHT,
+    PAD_BUTTON_DOWN,
+    PAD_BUTTON_RIGHT,
+    PAD_BUTTON_UP,
+    PAD_BUTTON_LEFT,
+}};
 constexpr u32 kOcarinaCapturedButtons =
     PAD_BUTTON_A | PAD_BUTTON_UP | PAD_BUTTON_DOWN | PAD_BUTTON_LEFT |
     PAD_BUTTON_RIGHT;
+constexpr u32 kOcarinaOwlStatueParameters =
+    0xFFFF0u;  // Type 0 with no switch or map-event binding.
+constexpr f32 kOcarinaOwlStatueForwardOffset = 250.0f;
 constexpr u32 kOcarinaMidiProgram = 0xF4;  // JASTrack's triangle-wave oscillator.
 constexpr u32 kOcarinaMidiNoteId = 1;
 constexpr u8 kOcarinaNoteVelocity = 0x7F;
@@ -142,10 +174,11 @@ u8 g_pendingOcarinaButton = 0;
 u8 g_ocarinaNoteFramesRemaining = 0;
 u32 g_ocarinaNoteButton = 0;
 bool g_ocarinaNoteHeld = false;
-std::array<u8, 9> g_ocarinaSongProgress{};
+std::array<u8, 12> g_ocarinaSongProgress{};
 OSTime g_ocarinaSongDeadline = 0;
 PendingOcarinaSong g_pendingOcarinaSong = PendingOcarinaSong::None;
 OcarinaStormWeatherSnapshot g_ocarinaStormWeatherSnapshot;
+fpc_ProcID g_ocarinaOwlStatueId = fpcM_ERROR_PROCESS_ID_e;
 void exit_ocarina_mode(daAlink_c* alink);
 void begin_ocarina_nothing_happened_dialogue(daAlink_c* alink);
 
@@ -181,6 +214,52 @@ void play_song_of_healing() {
         svc_log->info(mod_ctx, "Song of Healing restored Link to maximum health");
     } else {
         svc_log->info(mod_ctx, "Song of Healing played at maximum health");
+    }
+}
+
+void play_minuet_of_forest() {
+    const u16 oil = dComIfGs_getOil();
+    const u16 maxOil = dComIfGs_getMaxOil();
+    if (oil < maxOil) {
+        dComIfGp_setItemOilCount(static_cast<s16>(maxOil - oil));
+        svc_log->info(mod_ctx, "Minuet of Forest refilled Link's lantern oil");
+    } else {
+        svc_log->info(mod_ctx, "Minuet of Forest played with lantern oil already full");
+    }
+}
+
+void toggle_ocarina_owl_statue(daAlink_c* alink) {
+    if (g_ocarinaOwlStatueId != fpcM_ERROR_PROCESS_ID_e) {
+        if (fopAcM_SearchByID(g_ocarinaOwlStatueId) != nullptr) {
+            if (fopAcM_delete(g_ocarinaOwlStatueId) == 0) {
+                svc_log->warn(mod_ctx, "Elegy of Emptiness could not remove its Owl Statue");
+                return;
+            }
+            g_ocarinaOwlStatueId = fpcM_ERROR_PROCESS_ID_e;
+            svc_log->info(mod_ctx, "Elegy of Emptiness removed its Owl Statue");
+            return;
+        }
+        g_ocarinaOwlStatueId = fpcM_ERROR_PROCESS_ID_e;
+    }
+
+    if (alink == nullptr) {
+        svc_log->warn(mod_ctx, "Elegy of Emptiness could not spawn an Owl Statue: player unavailable");
+        return;
+    }
+
+    cXyz spawnPosition = alink->current.pos;
+    spawnPosition.x +=
+        cM_ssin(alink->shape_angle.y) * kOcarinaOwlStatueForwardOffset;
+    spawnPosition.z +=
+        cM_scos(alink->shape_angle.y) * kOcarinaOwlStatueForwardOffset;
+    const csXyz statueAngle(0, alink->shape_angle.y, 0);
+    g_ocarinaOwlStatueId = fopAcM_create(
+        fpcNm_CSTAF_e, kOcarinaOwlStatueParameters, &spawnPosition,
+        fopAcM_GetRoomNo(alink), &statueAngle, nullptr, -1);
+    if (g_ocarinaOwlStatueId == fpcM_ERROR_PROCESS_ID_e) {
+        svc_log->warn(mod_ctx, "Elegy of Emptiness could not spawn its Owl Statue");
+    } else {
+        svc_log->info(mod_ctx, "Elegy of Emptiness spawned an Owl Statue");
     }
 }
 
@@ -383,6 +462,18 @@ void record_ocarina_song_note(u32 noteButtons, daAlink_c* alink) {
                    kZeldasLullabySequence, noteButtons, g_ocarinaSongProgress[8]))
     {
         begin_ocarina_song(PendingOcarinaSong::ZeldasLullaby, alink);
+    } else if (advance_ocarina_song_sequence(
+                   kMinuetOfForestSequence, noteButtons, g_ocarinaSongProgress[9]))
+    {
+        begin_ocarina_song(PendingOcarinaSong::MinuetOfForest, alink);
+    } else if (advance_ocarina_song_sequence(
+                   kNewWaveBossaNovaSequence, noteButtons, g_ocarinaSongProgress[10]))
+    {
+        begin_ocarina_song(PendingOcarinaSong::NewWaveBossaNova, alink);
+    } else if (advance_ocarina_song_sequence(
+                   kElegyOfEmptinessSequence, noteButtons, g_ocarinaSongProgress[11]))
+    {
+        begin_ocarina_song(PendingOcarinaSong::ElegyOfEmptiness, alink);
     }
 }
 
@@ -861,6 +952,14 @@ void update_ocarina() {
             } else if (song == PendingOcarinaSong::ZeldasLullaby) {
                 dComIfGp_setNextStage("R_SP301", 0, 0, -1);
                 svc_log->info(mod_ctx, "Zelda's Lullaby warped Link to R_SP301");
+            } else if (song == PendingOcarinaSong::MinuetOfForest) {
+                play_minuet_of_forest();
+            } else if (song == PendingOcarinaSong::NewWaveBossaNova) {
+                dComIfGp_setNextStage("R_SP300", 0, 0, -1);
+                svc_log->info(
+                    mod_ctx, "New Wave Bossa Nova warped Link to the Light Arrow area in R_SP300");
+            } else if (song == PendingOcarinaSong::ElegyOfEmptiness) {
+                toggle_ocarina_owl_statue(alink);
             }
         }
     }
@@ -888,6 +987,7 @@ void cancel_ocarina_after_scene_change(ModContext*, void*, void* retval, void*) 
     }
 
     clear_ocarina_storm_weather_snapshot();
+    g_ocarinaOwlStatueId = fpcM_ERROR_PROCESS_ID_e;
     auto* alink = static_cast<daAlink_c*>(dComIfGp_getLinkPlayer());
     exit_ocarina_mode(alink);
 }

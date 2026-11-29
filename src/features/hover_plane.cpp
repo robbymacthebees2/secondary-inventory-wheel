@@ -150,6 +150,30 @@ void update_hover_plane_raise_jump(daAlink_c* alink) {
     g_hoverPlaneRaiseJumpOnBoard = false;
 }
 
+void track_hover_plane_manual_jump(daAlink_c* alink) {
+    if (!hoverBootsAirwalkingEnabled() || !g_hoverBootsEquipped ||
+        !g_hoverGroundHeightValid || alink == nullptr || alink->checkEventRun() ||
+        alink->checkModeFlg(daAlink_c::MODE_SWIMMING) ||
+        alink->checkNoResetFlg0(daAlink_c::FLG0_WATER_IN_MOVE) ||
+        alink->checkBoardRide())
+    {
+        return;
+    }
+
+    alink->mLinkAcch.ClrGroundHit();
+    if ((alink->mLinkAcch.m_flags & dBgS_Acch::FLAG_GRND_NONE) == 0) {
+        alink->mLinkAcch.SetGrndNone();
+        g_hoverPlaneRaiseGroundCheckTemporarilyDisabled = true;
+    }
+    g_hoverPlaneRaiseJumpActive = true;
+    g_hoverPlaneRaiseJumpHasAscended = false;
+    g_hoverPlaneRaiseJumpOnBoard = false;
+    g_hoverPlaneRaiseJumpPeakY = alink->current.pos.y;
+    g_hoverAtSurface = false;
+    g_hoverLandingSequenceActive = false;
+    g_hoverLandingFrames = 0;
+}
+
 bool try_raise_hover_plane(daAlink_c* alink, bool shieldSurfing) {
     if (!hoverBootsAirwalkingEnabled() || !g_hoverBootsEquipped ||
         !g_hoverGroundHeightValid || alink == nullptr || alink->checkEventRun() ||
@@ -187,18 +211,11 @@ bool try_raise_hover_plane(daAlink_c* alink, bool shieldSurfing) {
             return false;
         }
 
-        const f32 horizontalMomentum = alink->mNormalSpeed;
-        const s16 momentumAngle = alink->current.angle.y;
-        if (alink->procAutoJumpInit(0) == 0) {
+        if (!start_hover_plane_manual_jump(alink)) {
             return false;
         }
-        alink->mLinkAcch.ClrGroundHit();
-        if ((alink->mLinkAcch.m_flags & dBgS_Acch::FLAG_GRND_NONE) == 0) {
-            alink->mLinkAcch.SetGrndNone();
-            g_hoverPlaneRaiseGroundCheckTemporarilyDisabled = true;
-        }
-        alink->mNormalSpeed = horizontalMomentum;
-        alink->current.angle.y = momentumAngle;
+        track_hover_plane_manual_jump(alink);
+        return true;
     }
 
     g_hoverPlaneRaiseJumpActive = true;

@@ -639,6 +639,7 @@ DEFINE_HOOK(&daArrow_c::draw, ArrowDraw);
 DEFINE_HOOK(&daArrow_c::arrowShooting, ArrowShooting);
 DEFINE_HOOK(&mDoExt_morf_c::frameUpdate, MorfFrameUpdate);
 DEFINE_HOOK(&fpcLf_Execute, LeafExecute);
+DEFINE_HOOK(&fpcLf_Delete, PlayerDelete);
 DEFINE_HOOK(&cCcS::Set, CollisionSet);
 DEFINE_HOOK(&daAlink_c::modelDraw, ModelDraw);
 DEFINE_HOOK(&J3DMaterial::makeDisplayList, MaterialMakeDisplayList);

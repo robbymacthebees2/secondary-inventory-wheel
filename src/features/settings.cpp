@@ -2,6 +2,7 @@ ModResult build_panel(ModContext*, UiElementHandle panel, void*, ModError*) {
     static const char* kWheelDirectionOptions[] = {"Left", "Down"};
     static const char* kHoverPlaneRaiseButtonOptions[] = {
         "A", "B", "L1", "R", "Z", "L3", "R3", "L2"};
+    static const char* kManualJumpButtonOptions[] = {"R", "L1 (LB)", "R3", "L3"};
     static const char* kHoverPlaneLowerBindingOptions[] = {"L1", "L2", "L3", "R1", "R2", "R3"};
     initialize_sit_music_options();
     UiControlDesc control = UI_CONTROL_DESC_INIT;
@@ -71,11 +72,58 @@ ModResult build_panel(ModContext*, UiElementHandle panel, void*, ModError*) {
 
     control = UI_CONTROL_DESC_INIT;
     control.kind = UI_CONTROL_TOGGLE;
-    control.label = "Disable vanilla autojump";
+    control.label = "Manual Jump";
     control.help_rml =
-        "Prevent the game's automatic jump from triggering. Off by default.";
+        "Jump with the selected button while grounded, including on the Hover Boots plane. "
+        "Holding the jump button and pressing B performs a sword jump attack when available.";
+    control.binding = UI_BINDING_CONFIG_VAR;
+    control.config_var = g_manualJumpEnabled;
+    result = svc_ui->pane_add_control(mod_ctx, panel, &control, nullptr);
+    if (result != MOD_OK) {
+        return result;
+    }
+
+    control = UI_CONTROL_DESC_INIT;
+    control.kind = UI_CONTROL_DROPDOWN;
+    control.label = "Jump Button";
+    control.help_rml =
+        "Button for Manual Jump. R uses the game's R binding; L1 (LB), R3, and L3 use the "
+        "left bumper and stick clicks.";
+    control.binding = UI_BINDING_CONFIG_VAR;
+    control.config_var = g_manualJumpButton;
+    control.options = kManualJumpButtonOptions;
+    control.option_count =
+        sizeof(kManualJumpButtonOptions) / sizeof(kManualJumpButtonOptions[0]);
+    result = svc_ui->pane_add_control(mod_ctx, panel, &control, nullptr);
+    if (result != MOD_OK) {
+        return result;
+    }
+
+    control = UI_CONTROL_DESC_INIT;
+    control.kind = UI_CONTROL_TOGGLE;
+    control.label = "Disable Auto Jump";
+    control.help_rml =
+        "Stops human and wolf Link from automatically jumping when running off a ledge. "
+        "Manual Jump must be enabled. Falling and ledge grabbing still work; scripted jumps "
+        "and the Sacred Grove wolf puzzle are preserved.";
     control.binding = UI_BINDING_CONFIG_VAR;
     control.config_var = g_disableVanillaAutoJump;
+    result = svc_ui->pane_add_control(mod_ctx, panel, &control, nullptr);
+    if (result != MOD_OK) {
+        return result;
+    }
+
+    control = UI_CONTROL_DESC_INIT;
+    control.kind = UI_CONTROL_NUMBER;
+    control.label = "Jump Height";
+    control.help_rml =
+        "Height of a manual jump. 100% is the original height; maximum 500%.";
+    control.binding = UI_BINDING_CONFIG_VAR;
+    control.config_var = g_manualJumpHeightPercent;
+    control.min = 100;
+    control.max = 500;
+    control.step = 10;
+    control.suffix = "%";
     result = svc_ui->pane_add_control(mod_ctx, panel, &control, nullptr);
     if (result != MOD_OK) {
         return result;

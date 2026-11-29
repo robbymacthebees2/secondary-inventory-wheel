@@ -1,3 +1,11 @@
+# Robin's Wheel and Tweaks v3.5.0
+
+- Added all 12 Ocarina inputs to one native Letter-menu guide and removed the three Collection reference slots.
+- Added Minuet of Forest to refill lantern oil, New Wave Bossa Nova to warp to R_SP300, and Elegy of Emptiness to toggle the Dominion Rod-compatible Owl Statue.
+- Enabled walking on water in R_SP300, including recovery from deep-water swimming.
+- Added Manual Jump controls and refined compatibility with Hover Boots.
+- Fixed Shield Surf to draw the equipped Twili Mirror Shield model.
+
 # Robin's Wheel and Tweaks v3.1.0
 
 - Fixed Ocarina Songs Collection placement: Songs I is in the last shield position, while Songs II and III use the penultimate and last sword positions.

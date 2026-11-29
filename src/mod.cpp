@@ -16,7 +16,6 @@
 #include "mods/svc/save.h"
 #include "mods/svc/ui.h"
 #include "twilit_essentials/items.h"
-#include "twilit_essentials/collection.h"
 
 #include "JSystem/J3DGraphBase/J3DMaterial.h"
 #include "JSystem/J3DGraphBase/J3DPacket.h"
@@ -55,12 +54,14 @@
 #include "d/d_meter2.h"
 #include "d/d_particle_name.h"
 #include "d/d_meter2_draw.h"
+#include "d/d_menu_letter.h"
 #include "d/d_menu_ring.h"
 #include "d/d_menu_window.h"
 #include "d/d_meter_map.h"
 #include "d/d_camera.h"
 #include "d/d_meter2_info.h"
 #include "d/d_meter_HIO.h"
+#include "d/d_msg_string_base.h"
 #include "d/d_kankyo.h"
 #include "d/d_pane_class.h"
 #include "d/d_select_cursor.h"
@@ -107,7 +108,6 @@ IMPORT_SERVICE(ResourceService, svc_resource);
 IMPORT_SERVICE(SaveService, svc_save);
 IMPORT_SERVICE_VERSION(UiService, svc_ui, 3u);
 IMPORT_OPTIONAL_SERVICE(TwilitEssentialsItemsService, svc_te_items);
-IMPORT_OPTIONAL_SERVICE(TwilitEssentialsCollectionService, svc_te_collection);
 
 namespace {
 
@@ -163,7 +163,6 @@ constexpr char kGiantMaskIconResource[] = "giant_mask.bti";
 constexpr char kHawkGrassIconResource[] = "hawk_grass.bti";
 constexpr char kShieldSurfIconResource[] = "shield_surf.bti";
 constexpr char kGoronTunicIconResource[] = "goron_tunic.bti";
-constexpr char kOcarinaSongIconResource[] = "music_note.bti";
 constexpr char kSecondaryAssignmentsBlobName[] = "secondaryAssignments";
 constexpr u8 kGoronTunicDisplayItem = dItemNo_WEAR_KOKIRI_e;
 constexpr u32 kHawkAttackType =
@@ -235,6 +234,9 @@ ConfigVarHandle g_secondaryWheelBindingEnabled = 0;
 ConfigVarHandle g_useTwilitEssentialsItems = 0;
 ConfigVarHandle g_hoverPlaneRaiseBinding = 0;
 ConfigVarHandle g_disableVanillaAutoJump = 0;
+ConfigVarHandle g_manualJumpEnabled = 0;
+ConfigVarHandle g_manualJumpButton = 0;
+ConfigVarHandle g_manualJumpHeightPercent = 0;
 ConfigVarHandle g_hoverPlaneLowerBinding = 0;
 ConfigVarHandle g_infiniteLavaWalk = 0;
 ConfigVarHandle g_twilightWard = 0;
@@ -456,7 +458,15 @@ JKRExpHeap* g_truthMaskHeap = nullptr;
 J3DModel* g_truthMaskModel = nullptr;
 
 void reset_shield_surf_state_for_save_change();
+void reset_shield_surf_mirror_observation();
+HookAction begin_shield_surf_mirror_observation_frame(
+    ModContext*, void*, void*, void*);
+void clear_shield_surf_mirror_observation_after_scene_change(
+    ModContext*, void*, void*, void*);
 void reset_hover_plane_raise_input_state();
+void reset_manual_jump_input_state();
+bool start_hover_plane_manual_jump(daAlink_c* alink);
+void track_hover_plane_manual_jump(daAlink_c* alink);
 ModResult store_secondary_assignment_sets(ModContext* ctx);
 bool register_twilit_essentials_items();
 void unregister_twilit_essentials_items();
@@ -525,8 +535,9 @@ namespace {
 #include "features/ice_arrow.cpp"
 #include "features/lens_of_truth.cpp"
 #include "features/truth_mask.cpp"
-#include "features/twilit_collection.cpp"
+#include "features/ocarina_song_guide.cpp"
 #include "features/twilit_items.cpp"
+#include "features/manual_jump.cpp"
 
 #define ADD_POST_WITH_OPTIONS(HookType, callback, options)                                         \
     do {                                                                                           \
@@ -569,6 +580,12 @@ ModResult install_hooks() {
     ADD_PRE(SetStepsOffset, suppress_submerged_water_step_offset);
     ADD_PRE(IceSlipBgCheck, skip_submerged_ice_slip);
     ADD_PRE(SwimOutAfter, keep_hover_boots_on_water_surface);
+    ADD_PRE(CheckAutoJumpAction, before_check_auto_jump_action);
+    ADD_POST(CheckAutoJumpAction, after_check_auto_jump_action);
+    ADD_PRE(ManualJumpLedgeFallInit, before_ledge_fall_init);
+    ADD_PRE(ManualJumpWolfLedgeFallInit, before_manual_jump_fall_init);
+    ADD_PRE(ManualJumpProcAutoJump, before_manual_jump_proc_auto_jump);
+    ADD_PRE(ManualJumpCommonProcInit, before_manual_jump_common_proc_init);
     ADD_PRE(CheckAutoJumpAction, handle_hover_airborne_action);
     ADD_PRE(ProcHangStartInit, suppress_hover_ledge_grab);
     ADD_PRE(ProcHangFallStartInit, suppress_hover_ledge_grab);
@@ -588,10 +605,25 @@ ModResult install_hooks() {
     ADD_POST_WITH_OPTIONS(
         CpadRead, activate_pending_ocarina_before_player_input, &ocarinaInputHookOptions);
     ADD_POST_WITH_OPTIONS(CpadRead, handle_ocarina_input, &ocarinaInputHookOptions);
+    ADD_POST(CpadRead, sample_manual_jump_input);
     ADD_POST(PlayerExecute, activate_pending_ocarina_after_player_execute);
     ADD_PRE(OcarinaCheckDamageAction, suppress_ocarina_damage);
     ADD_PRE(OcarinaGrassWhistleWait, update_ocarina_whistle_wait);
     ADD_POST(OcarinaGrassWhistleWait, finish_ocarina_failure_dialogue);
+    ADD_PRE(OcarinaLetterCount, prepare_ocarina_song_guide_letter);
+    ADD_POST(OcarinaLetterCount, include_ocarina_song_guide_in_letter_list);
+    ADD_POST(OcarinaLetterInitCalc, restore_ocarina_song_guide_letter_number);
+    ADD_PRE(OcarinaLetterNewCount, hide_ocarina_song_guide_from_new_mail_check);
+    ADD_POST(OcarinaLetterNewCount, restore_ocarina_song_guide_after_new_mail_check);
+    ADD_PRE(OcarinaLetterNewSender, hide_ocarina_song_guide_from_new_mail_check);
+    ADD_POST(OcarinaLetterNewSender, restore_ocarina_song_guide_after_new_mail_check);
+    ADD_PRE(OcarinaLetterReceive, hide_ocarina_song_guide_from_new_mail_check);
+    ADD_POST(OcarinaLetterReceive, restore_ocarina_song_guide_after_new_mail_check);
+    ADD_PRE(OcarinaLetterGetString, set_ocarina_song_guide_label);
+    ADD_PRE(OcarinaLetterGetStringPage, set_ocarina_song_guide_page);
+    ADD_PRE(OcarinaLetterGetPageMax, set_ocarina_song_guide_page_count);
+    ADD_PRE(OcarinaLetterReadOpen, begin_ocarina_song_guide_letter);
+    ADD_PRE(OcarinaLetterReadClose, end_ocarina_song_guide_letter);
     ADD_PRE(CheckSnowCode, allow_shield_surf_on_any_ground);
     ADD_PRE(CheckShieldDraw, suppress_player_shield_draw_during_surf);
     ADD_PRE(CheckNextActionBow, suppress_bow_action_during_shield_surf);
@@ -624,9 +656,11 @@ ModResult install_hooks() {
     ADD_POST(MapShow, end_map_input);
     ADD_PRE(CheckRestartRoom, prevent_lava_return);
     ADD_PRE(PlayerExecute, update_ice_arrow_freezes);
+    ADD_PRE(PlayerExecute, begin_shield_surf_mirror_observation_frame);
     ADD_POST(PlayerExecute, process_shield_surf_transition);
     ADD_POST(PlayerDraw, draw_truth_mask_on_player);
     ADD_POST(CheckSceneChange, disable_hover_boots_after_scene_change);
+    ADD_POST(CheckSceneChange, clear_shield_surf_mirror_observation_after_scene_change);
     ADD_POST(CheckSceneChange, clear_ice_arrow_water_platforms_after_scene_change);
     ADD_POST(CheckSceneChange, fire_sphere::clear_after_scene_change);
     ADD_POST(CheckSceneChange, nayru_love::clear_after_scene_change);
@@ -644,6 +678,8 @@ ModResult install_hooks() {
     ADD_PRE(SpinnerReflectAccept, keep_spinner_attack_always_active);
     ADD_PRE(IceLeafExecute, keep_shield_surf_board_in_ride_mode);
     ADD_PRE(IceLeafDraw, draw_shield_surf_on_native_board);
+    ADD_PRE(ShieldSurfMirrorModelUpdate, before_shield_surf_mirror_model_draw);
+    ADD_PRE(ShieldSurfMirrorModelEntry, before_shield_surf_mirror_model_draw);
     ADD_POST(MakeArrow, set_ice_arrow_actor_type_after_creation);
     ADD_POST(ArrowExecute, create_ice_arrow_water_platform_on_execute);
     ADD_POST(IcePlatformExecute, scale_ice_arrow_water_platform);
@@ -704,7 +740,9 @@ MOD_EXPORT ModResult mod_initialize(ModError* error) {
     g_shieldSurfDismountPending = false;
     g_shieldSurfBoardId = fpcM_ERROR_PROCESS_ID_e;
     g_shieldSurfStartWaitFrames = 0;
+    reset_shield_surf_mirror_observation();
     reset_hover_plane_raise_input_state();
+    reset_manual_jump_input_state();
     g_iceArrowSelected = false;
     g_lensOfTruthActive = false;
     g_lensVisionActivated = false;
@@ -775,6 +813,36 @@ MOD_EXPORT ModResult mod_initialize(ModError* error) {
     result = svc_config->register_var(mod_ctx, &config, &g_disableVanillaAutoJump);
     if (result != MOD_OK) {
         svc_log->error(mod_ctx, "failed to register vanilla auto-jump setting");
+        return result;
+    }
+
+    config = CONFIG_VAR_DESC_INIT;
+    config.name = "manualJumpEnabled";
+    config.type = CONFIG_VAR_BOOL;
+    config.default_bool = true;
+    result = svc_config->register_var(mod_ctx, &config, &g_manualJumpEnabled);
+    if (result != MOD_OK) {
+        svc_log->error(mod_ctx, "failed to register Manual Jump setting");
+        return result;
+    }
+
+    config = CONFIG_VAR_DESC_INIT;
+    config.name = "manualJumpButton";
+    config.type = CONFIG_VAR_INT;
+    config.default_int = 0;
+    result = svc_config->register_var(mod_ctx, &config, &g_manualJumpButton);
+    if (result != MOD_OK) {
+        svc_log->error(mod_ctx, "failed to register Manual Jump button setting");
+        return result;
+    }
+
+    config = CONFIG_VAR_DESC_INIT;
+    config.name = "manualJumpHeightPercent";
+    config.type = CONFIG_VAR_INT;
+    config.default_int = 100;
+    result = svc_config->register_var(mod_ctx, &config, &g_manualJumpHeightPercent);
+    if (result != MOD_OK) {
+        svc_log->error(mod_ctx, "failed to register Manual Jump height setting");
         return result;
     }
 
@@ -965,7 +1033,6 @@ MOD_EXPORT ModResult mod_initialize(ModError* error) {
     }
     restore_secondary_items_for_save(mod_ctx, 0, nullptr);
     register_twilit_essentials_items();
-    register_ocarina_song_collection_slot();
 
     UiModsPanelDesc panel = UI_MODS_PANEL_DESC_INIT;
     panel.build = build_panel;
@@ -999,7 +1066,6 @@ MOD_EXPORT ModResult mod_initialize(ModError* error) {
 
 MOD_EXPORT ModResult mod_update(ModError*) {
     update_twilit_essentials_items();
-    update_ocarina_song_collection_slot();
     if (mDoCPd_c::getTrigZ(PAD_1) == 0) {
         g_secondaryExtraButtonsSwapHandled = false;
     }
@@ -1039,7 +1105,8 @@ MOD_EXPORT ModResult mod_update(ModError*) {
 
 MOD_EXPORT ModResult mod_shutdown(ModError*) {
     exit_ocarina_mode(static_cast<daAlink_c*>(dComIfGp_getLinkPlayer()));
-    unregister_ocarina_song_collection_slot();
+    reset_manual_jump_input_state();
+    restore_ocarina_song_guide_letter_data();
     unregister_twilit_essentials_items();
     fire_sphere::stop_effect();
     nayru_love::cancel();

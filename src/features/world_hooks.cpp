@@ -255,11 +255,6 @@ HookAction handle_hover_airborne_action(ModContext*, void* args, void* retval, v
         return HOOK_SKIP_ORIGINAL;
     }
 
-    if (vanillaAutoJumpDisabled()) {
-        *static_cast<BOOL*>(retval) = FALSE;
-        return HOOK_SKIP_ORIGINAL;
-    }
-
     return HOOK_CONTINUE;
 }
 
@@ -340,9 +335,58 @@ void treat_lava_as_surface(ModContext*, void* args, void*, void*) {
     stabilize_lava_surface_contact(alink, true);
 }
 
+bool is_r_sp300_water_walk_stage() {
+    const char* stageName = dComIfGp_getStartStageName();
+    return stageName != nullptr && std::strcmp(stageName, "R_SP300") == 0;
+}
+
+bool is_water_surface_walk_enabled(const daAlink_c* alink) {
+    return alink != nullptr &&
+           (is_r_sp300_water_walk_stage() ||
+            (hoverBootsWaterWalkingEnabled() && g_hoverBootsEquipped));
+}
+
+bool is_swim_procedure(const daAlink_c* alink) {
+    switch (alink->mProcID) {
+    case daAlink_c::PROC_SWIM_UP:
+    case daAlink_c::PROC_SWIM_WAIT:
+    case daAlink_c::PROC_SWIM_MOVE:
+    case daAlink_c::PROC_SWIM_DIVE:
+    case daAlink_c::PROC_SWIM_HOOKSHOT_SUBJECT:
+    case daAlink_c::PROC_SWIM_HOOKSHOT_MOVE:
+    case daAlink_c::PROC_SWIM_DAMAGE:
+    case daAlink_c::PROC_SWIM_SUBJECTIVITY:
+    case daAlink_c::PROC_SWIM_FREEZE_RETURN:
+    case daAlink_c::PROC_WOLF_SWIM_UP:
+    case daAlink_c::PROC_WOLF_SWIM_WAIT:
+    case daAlink_c::PROC_WOLF_SWIM_MOVE:
+    case daAlink_c::PROC_WOLF_SWIM_END_WAIT:
+        return true;
+    default:
+        return false;
+    }
+}
+
+void exit_swim_procedure_for_r_sp300(daAlink_c* alink) {
+    if (!is_r_sp300_water_walk_stage() ||
+        (!alink->checkModeFlg(daAlink_c::MODE_SWIMMING) &&
+         !is_swim_procedure(alink)))
+    {
+        return;
+    }
+
+    alink->swimOutAfter(0);
+    if (alink->checkWolf()) {
+        alink->procWolfWaitInit();
+    } else {
+        alink->procWaitInit();
+    }
+}
+
 bool is_hover_water_walk_active(const daAlink_c* alink) {
-    if (!hoverBootsWaterWalkingEnabled() || !g_hoverBootsEquipped || alink == nullptr ||
-        alink->field_0x2fbc == 6 || alink->checkEventRun() ||
+    const bool isRSp300 = is_r_sp300_water_walk_stage();
+    if (!is_water_surface_walk_enabled(alink) ||
+        (alink->field_0x2fbc == 6 && !isRSp300) || alink->checkEventRun() ||
         !g_hoverWaterGroundPlaneActive)
     {
         return false;
@@ -375,8 +419,9 @@ f32 get_hover_water_surface_y(const daAlink_c* alink) {
 }
 
 bool is_hover_water_walk_candidate(const daAlink_c* alink) {
-    if (!hoverBootsWaterWalkingEnabled() || !g_hoverBootsEquipped || alink == nullptr ||
-        alink->checkEventRun() || alink->field_0x2fbc == 6 ||
+    const bool isRSp300 = is_r_sp300_water_walk_stage();
+    if (!is_water_surface_walk_enabled(alink) ||
+        alink->checkEventRun() || (alink->field_0x2fbc == 6 && !isRSp300) ||
         (alink->mWaterY == -G_CM3D_F_INF &&
          (!g_hoverWaterGroundPlaneActive ||
           g_hoverWaterMissFrames > kHoverWaterMissToleranceFrames)))
@@ -388,6 +433,10 @@ bool is_hover_water_walk_candidate(const daAlink_c* alink) {
     const f32 groundY = alink->mLinkAcch.GetGroundH();
     if (groundY != -G_CM3D_F_INF && groundY >= surfaceY - 1.0f) {
         return false;
+    }
+
+    if (isRSp300 && alink->current.pos.y < surfaceY) {
+        return true;
     }
 
     return alink->current.pos.y <= surfaceY + alink->mHeight &&
@@ -473,8 +522,9 @@ void treat_water_as_surface_with_hover_boots(ModContext*, void* args, void*, voi
         return;
     }
 
-    if (g_hoverWaterGroundPlaneActive && hoverBootsWaterWalkingEnabled() &&
-        g_hoverBootsEquipped && alink->field_0x2fbc != 6 && !alink->checkEventRun())
+    if (g_hoverWaterGroundPlaneActive && is_water_surface_walk_enabled(alink) &&
+        (alink->field_0x2fbc != 6 || is_r_sp300_water_walk_stage()) &&
+        !alink->checkEventRun())
     {
         if (alink->mWaterY != -G_CM3D_F_INF) {
             const f32 groundY = alink->mLinkAcch.GetGroundH();
@@ -512,6 +562,7 @@ void treat_water_as_surface_with_hover_boots(ModContext*, void* args, void*, voi
     if (groundY != -G_CM3D_F_INF && groundY < surfaceY - 1.0f) {
         g_hoverWaterUnderlyingGroundHeight = groundY;
     }
+    exit_swim_procedure_for_r_sp300(alink);
     alink->current.pos.y = surfaceY;
     alink->speed.y = 0.0f;
     alink->mLinkAcch.m_ground_h = surfaceY;
