@@ -16,6 +16,7 @@
 #include "mods/svc/save.h"
 #include "mods/svc/ui.h"
 #include "twilit_essentials/items.h"
+#include "twilit_essentials/quick_access.h"
 
 #include "JSystem/J3DGraphBase/J3DMaterial.h"
 #include "JSystem/J3DGraphBase/J3DPacket.h"
@@ -108,6 +109,7 @@ IMPORT_SERVICE(ResourceService, svc_resource);
 IMPORT_SERVICE(SaveService, svc_save);
 IMPORT_SERVICE_VERSION(UiService, svc_ui, 3u);
 IMPORT_OPTIONAL_SERVICE(TwilitEssentialsItemsService, svc_te_items);
+IMPORT_OPTIONAL_SERVICE(TwilitEssentialsQuickAccessService, svc_te_quick_access);
 
 namespace {
 
@@ -428,6 +430,8 @@ std::array<u8, MAX_SELECT_ITEM> g_secondaryAlternateSelectedItems = [] {
 }();
 bool g_twilitItemsActive = false;
 bool g_twilitItemsRegistrationPending = false;
+bool g_twilitQuickAccessRegistrationPending = false;
+bool g_quickAccessHawkGrassUseActive = false;
 bool g_twilitItemsSettingEnabled = true;
 std::array<u8, kSecondaryWheelSlotCount> g_secondaryWheelSlotIds{};
 std::array<f32, kSecondaryWheelSlotCount> g_secondaryWheelSlotPosX{};
@@ -470,6 +474,9 @@ void track_hover_plane_manual_jump(daAlink_c* alink);
 ModResult store_secondary_assignment_sets(ModContext* ctx);
 bool register_twilit_essentials_items();
 void unregister_twilit_essentials_items();
+bool register_twilit_quick_access_items();
+void unregister_twilit_quick_access_items();
+void update_twilit_quick_access_items();
 bool twilit_item_assigned_to_button(int button);
 bool twilit_item_id_assigned_to_button(u8 itemId, int button);
 bool use_secondary_item(daAlink_c* alink, u8 itemId, int button);
@@ -537,6 +544,7 @@ namespace {
 #include "features/truth_mask.cpp"
 #include "features/ocarina_song_guide.cpp"
 #include "features/twilit_items.cpp"
+#include "features/twilit_quick_access.cpp"
 #include "features/manual_jump.cpp"
 
 #define ADD_POST_WITH_OPTIONS(HookType, callback, options)                                         \
@@ -731,6 +739,7 @@ extern "C" {
 MOD_EXPORT ModResult mod_initialize(ModError* error) {
     (void)&mod_meta_header_record;
     (void)&mod_meta_import_svc_te_items;
+    (void)&mod_meta_import_svc_te_quick_access;
     g_darkLinkFormActive = false;
     g_darkLinkOutgoingDamageConfigReadFailureReported = false;
     g_giantMaskOutgoingDamageConfigReadFailureReported = false;
@@ -760,6 +769,8 @@ MOD_EXPORT ModResult mod_initialize(ModError* error) {
     g_sitMusicReportedFailureTrack = 0;
     g_sitMusicWaveFailureTrack = 0;
     g_secondaryItemInputHandled = false;
+    g_twilitQuickAccessRegistrationPending = false;
+    g_quickAccessHawkGrassUseActive = false;
     initialize_ocarina();
     g_hoverPlaneRaiseConfigReadFailureReported = false;
     g_hoverPlaneLowerBindingConfigReadFailureReported = false;
@@ -1033,6 +1044,7 @@ MOD_EXPORT ModResult mod_initialize(ModError* error) {
     }
     restore_secondary_items_for_save(mod_ctx, 0, nullptr);
     register_twilit_essentials_items();
+    register_twilit_quick_access_items();
 
     UiModsPanelDesc panel = UI_MODS_PANEL_DESC_INIT;
     panel.build = build_panel;
@@ -1066,6 +1078,7 @@ MOD_EXPORT ModResult mod_initialize(ModError* error) {
 
 MOD_EXPORT ModResult mod_update(ModError*) {
     update_twilit_essentials_items();
+    update_twilit_quick_access_items();
     if (mDoCPd_c::getTrigZ(PAD_1) == 0) {
         g_secondaryExtraButtonsSwapHandled = false;
     }
@@ -1093,6 +1106,7 @@ MOD_EXPORT ModResult mod_update(ModError*) {
     update_hover_plane_raise_jump(
         static_cast<daAlink_c*>(dComIfGp_getLinkPlayer()));
     update_hawk_grass_resource();
+    update_quick_access_hawk_grass_state();
     update_ice_keese_resource();
     update_spawned_hawk_cleanup();
     update_lens_of_truth_poes();
@@ -1108,6 +1122,8 @@ MOD_EXPORT ModResult mod_shutdown(ModError*) {
     reset_manual_jump_input_state();
     restore_ocarina_song_guide_letter_data();
     unregister_twilit_essentials_items();
+    unregister_twilit_quick_access_items();
+    g_quickAccessHawkGrassUseActive = false;
     fire_sphere::stop_effect();
     nayru_love::cancel();
     shutdown_giant_mask();

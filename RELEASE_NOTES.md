@@ -1,3 +1,7 @@
+# Robin's Wheel and Tweaks v3.5.1
+
+- Added items to TE Quick Access.
+
 # Robin's Wheel and Tweaks v3.5.0
 
 - Added all 12 Ocarina inputs to one native Letter-menu guide and removed the three Collection reference slots.

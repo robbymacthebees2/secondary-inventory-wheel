@@ -1,12 +1,14 @@
-# Robin's Wheel and Tweaks 3.5.0
+# Robin's Wheel and Tweaks 3.5.1
 
 A Dusklight mod for *The Legend of Zelda: Twilight Princess* with a secondary item wheel, optional movement and combat features, and integration with Twilit Essentials' Modded item page.
 
 ## Twilit Essentials item page
 
-Version 3.5.0 registers 13 mod items through the Twilit Essentials Items service (service major 1, minor 1): Hawk Grass, Hover Boots, Dark Link Form, Ice Arrow, Lens of Truth, Stone Mask, Din's Fire, Nayru's Love, Giant's Mask, Ocarina, Shield Surf, Sit, and Goron Tunic. Assign items to X, Y, or Z from the Modded page in the vanilla item wheel or Advanced UI.
+Version 3.5.1 registers 13 mod items through the Twilit Essentials Items service (service major 1, minor 1): Hawk Grass, Hover Boots, Dark Link Form, Ice Arrow, Lens of Truth, Stone Mask, Din's Fire, Nayru's Love, Giant's Mask, Ocarina, Shield Surf, Sit, and Goron Tunic. Assign items to X, Y, or Z from the Modded page in the vanilla item wheel or Advanced UI.
 
 This requires a Twilit Essentials release that exports `com.dusklight.twilit_essentials.items` with the compatible v1.1 API. Twilit Essentials 3.1.3 does not include that service, so the Modded page will not appear until the provider update is installed and Dusklight is restarted. The legacy secondary wheel remains available as a fallback when enabled in the mod settings. Existing legacy-wheel assignments are not transferred to the Modded page.
+
+When the Twilit Essentials Quick Access service v1.2 is available, all 13 mod items are also registered on its shared Mods page. Quick Access supports 16 registered items total across mods; if it rejects a registration, this mod removes its partial set while leaving the Modded page and legacy wheel available.
 
 The game's Letter menu contains one **Ocarina Song Guide** with all 12 song inputs in this order. Inputs use `L`, `R`, `U`, and `D` for Left, Right, Up, and Down, and `A` for the A note:
 

@@ -7,6 +7,8 @@ struct TwilitItemEntry {
     u32 iconItem;
     TwilitEssentialsItemHandle handle;
     bool registered;
+    TwilitEssentialsQuickAccessItemHandle quickAccessHandle = 0;
+    bool quickAccessRegistered = false;
 };
 
 TwilitItemEntry g_twilitItems[] = {

@@ -565,12 +565,18 @@ void spawn_hawk_after_grass_sound(ModContext*, void* args, void*, void*) {
     const u32 soundId = mods::arg<u32>(args, 1);
     if (alink == nullptr || soundId != Z2SE_PLAY_REED_TOBIKUSA ||
         alink->mProcID != daAlink_c::PROC_GRASS_WHISTLE_WAIT ||
-        alink->field_0x3198 != 0x100 || !secondaryHawkGrassAssigned(alink->mSelectItemId))
+        alink->field_0x3198 != 0x100)
+    {
+        return;
+    }
+    if (!g_quickAccessHawkGrassUseActive &&
+        !secondaryHawkGrassAssigned(alink->mSelectItemId))
     {
         return;
     }
 
     spawn_hawk_for_grass(alink);
+    g_quickAccessHawkGrassUseActive = false;
 }
 
 void update_spawned_hawk_cleanup() {
