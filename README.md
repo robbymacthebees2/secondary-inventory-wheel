@@ -47,9 +47,9 @@ The game's Letter menu contains one **Ocarina Song Guide** with all 12 song inpu
 - Spinner options can disable surface bouncing and keep the powered-up attack hitbox active while riding.
 - Manual Jump can be enabled for grounded human or wolf Link, with configurable R/L1 (LB)/R3/L3 input and a 100–500% jump-height setting. Manual jumps from the Hover Boots plane raise it to the jump peak; the existing dedicated raise-plane binding uses the same jump initializer. Disable Auto Jump prevents automatic ledge jumps while preserving normal falling, ledge grabs, scripted jumps, and the Sacred Grove wolf puzzle.
 
-## Extra Buttons compatibility
+## Extra Buttons and extra item slots
 
-With the legacy wheel, R+Z swaps the secondary X/Y assignments together with Extra Buttons' native item sets. Both sets are saved with the game save, and older single-set data remains compatible. In Twilit Essentials mode, the legacy swap is disabled and the shortcut is prevented from activating an item assigned to Twilit Essentials' Z button. The Items service does not expose alternate assignment sets, so Twilit Essentials X/Y assignments remain fixed during Extra Buttons swaps.
+The Twilit Essentials Items integration works alongside Extra Buttons and its additional item slots. With the legacy wheel, R+Z swaps the secondary X/Y assignments together with Extra Buttons' native item sets. Both sets are saved with the game save, and older single-set data remains compatible. In Twilit Essentials mode, Extra Buttons' additional slots remain available, but its swap does not change Twilit Essentials X/Y assignments because the Items service does not expose alternate assignment sets. The shortcut is also prevented from activating an item assigned to Twilit Essentials' Z button.
 
 The Items service v1.1 has no selection/hover callback or non-assignable-item option. Ice Arrow therefore remains assignable on the Modded page, and its bow-and-arrow combo prompt is available only in the legacy wheel.
 
