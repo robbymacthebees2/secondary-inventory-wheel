@@ -9,11 +9,7 @@ ModResult build_panel(ModContext*, UiElementHandle panel, void*, ModError*) {
     control.label = "D-pad direction that opens the legacy item wheel";
     control.help_rml =
         "This applies only while the Twilit Essentials item-page integration is disabled or "
-        "unavailable. The other Left/Down direction opens the map. Hover Boots hold Link at the "
-        "height where he left the ground and emit a ripple while airborne. Optional water "
-        "walking is available in this settings panel. The tunic color override is applied "
-        "after game-level model color updates; integration with Crests' remote-player color "
-        "replication is experimental.";
+        "unavailable. The other Left/Down direction opens the map.";
     control.binding = UI_BINDING_CONFIG_VAR;
     control.config_var = g_wheelOpenDirection;
     control.options = kWheelDirectionOptions;

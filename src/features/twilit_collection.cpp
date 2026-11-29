@@ -1,6 +1,12 @@
 constexpr uint32_t kOcarinaSongCollectionSlotCount = 3;
-constexpr uint32_t kOcarinaSongsLastSwordColumn = 6;
-constexpr uint32_t kOcarinaSongsLastShieldColumn = 3;
+constexpr uint32_t kOcarinaSongCollectionKinds[kOcarinaSongCollectionSlotCount] = {
+    TWILIT_ESSENTIALS_COLLECTION_SHIELD,
+    TWILIT_ESSENTIALS_COLLECTION_SWORD,
+    TWILIT_ESSENTIALS_COLLECTION_SWORD,
+};
+constexpr uint32_t kOcarinaSongCollectionColumns[kOcarinaSongCollectionSlotCount] = {
+    5, 5, 6,
+};
 constexpr const char* kOcarinaSongCollectionNames[kOcarinaSongCollectionSlotCount] = {
     "Ocarina Songs I",
     "Ocarina Songs II",
@@ -40,12 +46,8 @@ bool register_ocarina_song_collection_slot() {
     for (uint32_t index = 0; index < kOcarinaSongCollectionSlotCount; ++index) {
         TwilitEssentialsCollectionSlotDesc desc =
             TWILIT_ESSENTIALS_COLLECTION_SLOT_DESC_INIT;
-        desc.kind = index == 2
-            ? TWILIT_ESSENTIALS_COLLECTION_SHIELD
-            : TWILIT_ESSENTIALS_COLLECTION_SWORD;
-        desc.column = index == 1
-            ? kOcarinaSongsLastSwordColumn
-            : index == 2 ? kOcarinaSongsLastShieldColumn : 0;
+        desc.kind = kOcarinaSongCollectionKinds[index];
+        desc.column = kOcarinaSongCollectionColumns[index];
         desc.base_item = dItemNo_NONE_e;
         desc.name = kOcarinaSongCollectionNames[index];
         desc.description = kOcarinaSongCollectionDescriptions[index];

@@ -1,14 +1,14 @@
-# Robin's Wheel and Tweaks 3.0.0
+# Robin's Wheel and Tweaks 3.1.0
 
 A Dusklight mod for *The Legend of Zelda: Twilight Princess* with a secondary item wheel, optional movement and combat features, and integration with Twilit Essentials' Modded item page.
 
 ## Twilit Essentials item page
 
-Version 3.0.0 registers 13 mod items through the Twilit Essentials Items service (service major 1, minor 1): Hawk Grass, Hover Boots, Dark Link Form, Ice Arrow, Lens of Truth, Stone Mask, Din's Fire, Nayru's Love, Giant's Mask, Ocarina, Shield Surf, Sit, and Goron Tunic. Assign items to X, Y, or Z from the Modded page in the vanilla item wheel or Advanced UI.
+Version 3.1.0 registers 13 mod items through the Twilit Essentials Items service (service major 1, minor 1): Hawk Grass, Hover Boots, Dark Link Form, Ice Arrow, Lens of Truth, Stone Mask, Din's Fire, Nayru's Love, Giant's Mask, Ocarina, Shield Surf, Sit, and Goron Tunic. Assign items to X, Y, or Z from the Modded page in the vanilla item wheel or Advanced UI.
 
 This requires a Twilit Essentials release that exports `com.dusklight.twilit_essentials.items` with the compatible v1.1 API. Twilit Essentials 3.1.3 does not include that service, so the Modded page will not appear until the provider update is installed and Dusklight is restarted. The legacy secondary wheel remains available as a fallback when enabled in the mod settings. Existing legacy-wheel assignments are not transferred to the Modded page.
 
-The optional `com.dusklight.twilit_essentials.collection` v1.1 service adds three Ocarina Songs reference slots with a music-note icon and up to three song inputs per slot. Songs I and II appear in the final sword positions; Songs III appears in the final shield position. The entries are only available when the Collection service is provided by Twilit Essentials.
+The optional `com.dusklight.twilit_essentials.collection` v1.1 service adds three Ocarina Songs reference slots with a music-note icon and up to three song inputs per slot. Songs I appears in the final shield position; Songs II and III appear in the penultimate and final sword positions. The entries are only available when the Collection service is provided by Twilit Essentials.
 
 The Collection entries are organized as follows: **Ocarina Songs I** contains Song of Healing, Epona's Song, and Song of Soaring; **Ocarina Songs II** contains Saria's Song, Zelda's Lullaby, and Oath to Order; **Ocarina Songs III** contains Sonata of Awakening, Goron Lullaby, and Song of Storms.
 
@@ -27,6 +27,7 @@ The Collection entries are organized as follows: **Ocarina Songs I** contains So
 - The map is disabled in R_SP301, the Hyrule Castle throne-room cutscene room, to avoid its invalid map screen.
 - Hawk Grass, Shield Surf, Goron Tunic, Din's Fire, Nayru's Love, and Giant's Mask have custom icons.
 - Dark Link Form's outgoing sword damage and Giant's Mask's outgoing sword damage can each be adjusted from 100% to 1000% in Robin's W&T settings. If both forms are active, their modifiers multiply. Lens of Truth and Stone Mask retain their existing gameplay behavior.
+- Dark Link Form uses Dawnlight v5.4.2's normal Dark appearance—not its separate DarkMagic/Magic Armor option—with the native warp-texture transition and cues, flowing aura, and red-eye bloom ([CC0-1.0](https://github.com/BeZide93/dawnlight)). Dawnlight's TE gear-observation hooks track the exact custom equipment models submitted during Link's draw so they can be included in the appearance pass. The mod exports Dawnlight's `dev.bezide.dawnlight.fierce_deity_hud` v1.0 state service so TE Online can observe Dark Link activation; remote-player visibility still needs in-game verification.
 - Shield Surf uses Link's equipped shield and has an optional R-button speed boost.
 - Sit supports optional healing and File Select music while seated. Goron Tunic enables lava walking.
 - Twilight Ward lets Magic Armor hits deal damage without interrupting, stunning, or knocking Link back.
@@ -48,6 +49,6 @@ Twilight Princess game models, textures, audio, and other original game assets u
 
 ## Multi-platform builds
 
-The release workflow builds Windows (AMD64 and ARM64), macOS (Apple Silicon and Intel), iOS (Apple Silicon), Linux (x86_64 and aarch64), and Android (aarch64), then verifies and merges the platform libraries into one `.dusk` bundle. Twilit Essentials does not provide replication for custom item effects to clients that do not run the mod.
+The release workflow builds Windows (AMD64 and ARM64), macOS (Apple Silicon and Intel), iOS (Apple Silicon), Linux (x86_64 and aarch64), and Android (aarch64), then verifies and merges the platform libraries into one `.dusk` bundle. The Items API v1.1 integration does not synchronize custom item state to TE Online players; the TE gear-observation hooks are a separate rendering integration.
 
 Local builds are platform-specific and should not be distributed as universal bundles. The GitHub Actions workflow produces the combined release package.

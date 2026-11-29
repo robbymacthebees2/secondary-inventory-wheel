@@ -391,7 +391,7 @@ bool use_secondary_item(daAlink_c* alink, u8 itemId, int button) {
         return true;
     case kDarkLinkItem:
         g_darkLinkFormActive = !g_darkLinkFormActive;
-        play_dark_link_transition_effect(alink, g_darkLinkFormActive);
+        dawnlight::begin_dark_link_transition(alink, g_darkLinkFormActive);
         svc_log->info(mod_ctx, g_darkLinkFormActive ? "Dark Link Form activated" :
                                                      "Dark Link Form deactivated");
         return true;

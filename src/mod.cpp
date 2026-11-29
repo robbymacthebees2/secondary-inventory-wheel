@@ -1,7 +1,14 @@
 #include <atomic>
 
+#ifdef nullptr
+#undef nullptr
+#endif
+
+#include <chrono>
+
 #include "mods/service.hpp"
 #include "mods/svc/config.h"
+#include "mods/svc/gfx.h"
 #include "mods/svc/hook.hpp"
 #include "mods/svc/interp.h"
 #include "mods/svc/log.h"
@@ -26,6 +33,8 @@
 #include "JSystem/JAudio2/JASWaveInfo.h"
 #include "JSystem/JKernel/JKRExpHeap.h"
 #include "JSystem/JUtility/JUTNameTab.h"
+#include "m_Do/m_Do_machine.h"
+#include "m_Do/m_Do_mtx.h"
 #include "d/actor/d_a_alink.h"
 #include "d/actor/d_a_arrow.h"
 #include "d/actor/d_a_e_po.h"
@@ -61,6 +70,7 @@
 #include "Z2AudioLib/Z2SeqMgr.h"
 #include "Z2AudioLib/Z2SoundMgr.h"
 #include "f_op/f_op_actor_mng.h"
+#include "f_op/f_op_view.h"
 #include "f_pc/f_pc_name.h"
 #include "f_pc/f_pc_leaf.h"
 #include "m_Do/m_Do_controller_pad.h"
@@ -69,7 +79,13 @@
 
 #include <dolphin/os.h>
 #include <dolphin/pad.h>
+#include <dolphin/gx/GXAurora.h>
 #include <aurora/aurora.h>
+
+// Legacy Dolphin headers define nullptr as 0 under MSVC.
+#ifdef nullptr
+#undef nullptr
+#endif
 
 #include <algorithm>
 #include <array>
@@ -78,9 +94,12 @@
 #include <cstdio>
 #include <cstring>
 #include <limits>
+#include <mutex>
+#include <vector>
 
 DEFINE_MOD();
 IMPORT_SERVICE(ConfigService, svc_config);
+IMPORT_SERVICE(GfxService, svc_gfx);
 IMPORT_SERVICE(HookService, svc_hook);
 IMPORT_SERVICE(InterpService, svc_interp);
 IMPORT_SERVICE(LogService, svc_log);
@@ -151,7 +170,6 @@ constexpr u32 kHawkAttackType =
     AT_TYPE_THROW_OBJ | AT_TYPE_NORMAL_SWORD | AT_TYPE_BOMB;
 constexpr unsigned int kHawkIdleDespawnDelayFrames = 5 * 30;
 constexpr unsigned int kHoverWaterMissToleranceFrames = 8;
-constexpr u32 kDarkLinkTransitionFrames = 30;
 constexpr f32 kSitModelGroundOffset = -28.0f;
 constexpr f32 kSitModelForwardOffset = 65.0f;
 constexpr f32 kShieldSurfBoardRaise = 15.0f;
@@ -286,25 +304,6 @@ J3DModel* g_giantMaskModel = nullptr;
 SitActionState g_sitActionState = SitActionState::Inactive;
 s16 g_sitOriginalShapeAngleX = 0;
 s16 g_sitOriginalShapeAngleZ = 0;
-f32 g_darkLinkFormBlend = 0.0f;
-J3DModelData* g_darkLinkDrawModelData = nullptr;
-// Shape packets render after modelDraw returns, so retain their model identities.
-std::array<J3DModelData*, 10> g_darkLinkAppearanceModelData{};
-u8 g_darkLinkAppearanceModelDataCount = 0;
-struct DarkLinkDrawMaterialSnapshot {
-    J3DMaterial* material = nullptr;
-    u8 stageIndex = 0;
-    u8 tevKColorSel = 0;
-    bool isPupilMaterial = false;
-    bool hasTevColor = false;
-    bool hasTevKColor = false;
-    f32 blend = 0.0f;
-    J3DTevStage stage{};
-    J3DGXColorS10 tevColor{};
-    J3DGXColor tevKColor{};
-};
-std::array<DarkLinkDrawMaterialSnapshot, 64> g_darkLinkDrawMaterialSnapshots{};
-u16 g_darkLinkDrawMaterialSnapshotCount = 0;
 struct IceArrowFrozenTarget {
     fpc_ProcID actorId = fpcM_ERROR_PROCESS_ID_e;
     J3DModel* model = nullptr;
@@ -475,7 +474,46 @@ bool giant_mask_active_for_player(const daAlink_c* player);
 #include "features/extra_buttons.cpp"
 #include "features/world_hooks.cpp"
 #include "features/goron_tunic.cpp"
-#include "features/dark_link.cpp"
+}  // namespace
+
+#include "features/fierce_deity.hpp"
+#include "features/dark_link_runtime.cpp"
+#include "features/fierce_deity_eye_bloom.cpp"
+#include "features/fierce_deity_veil.cpp"
+#include "features/fierce_deity_visual.cpp"
+
+struct FierceDeityState {
+    uint32_t struct_size;
+    uint32_t enabled;
+    uint32_t visible;
+    uint32_t active;
+    float percentage;
+};
+
+struct FierceDeityHudService {
+    ServiceHeader header;
+    ModResult (*get_state)(ModContext* ctx, FierceDeityState* out_state);
+};
+
+static ModResult fierce_get_state(ModContext*, FierceDeityState* out) {
+    if (out == nullptr || out->struct_size < sizeof(FierceDeityState)) {
+        return MOD_INVALID_ARGUMENT;
+    }
+    out->enabled = 1;
+    out->visible = 0;
+    out->active = g_darkLinkFormActive ? 1u : 0u;
+    out->percentage = 0.0f;
+    return MOD_OK;
+}
+
+static constexpr FierceDeityHudService g_fierceService{
+    SERVICE_HEADER(FierceDeityHudService, 1, 0),
+    fierce_get_state,
+};
+EXPORT_SERVICE_AS(g_fierceService, "dev.bezide.dawnlight.fierce_deity_hud");
+
+namespace {
+
 #include "features/character_actions.cpp"
 #include "features/sit_music.cpp"
 #include "features/shield_surf.cpp"
@@ -520,9 +558,11 @@ ModResult install_hooks() {
     ADD_POST(SetRoomInfo, maintain_hover_water_surface);
     ADD_PRE(AutoGroundHit, preserve_hover_plane_raise_takeoff);
     ADD_POST(AutoGroundHit, maintain_hover_height);
+    ADD_PRE(PlayerExecute, dawnlight::before_dark_link_player_execute);
     ADD_PRE(PlayerExecute, prepare_hover_plane_raise_ground_check);
     ADD_POST(PlayerExecute, finish_hover_plane_raise_ground_check);
     ADD_POST(PlayerExecute, disable_hover_boots_for_wolf);
+    ADD_POST(PlayerExecute, dawnlight::after_dark_link_player_execute);
     ADD_PRE(GetGroundAngle, flatten_hover_water_ground_angle);
     ADD_PRE(GetSlidePolygon, suppress_submerged_water_slide_polygon);
     ADD_PRE(CheckSlope, suppress_submerged_water_slope);
@@ -632,17 +672,12 @@ ModResult install_hooks() {
     ADD_POST(GiantMaskSetMatrix, apply_giant_mask_player_scale);
     ADD_POST(ModelCalc, draw_giant_mask_on_player);
     ADD_PRE(ModelCalc, offset_sit_model_forward_before_calc);
-    ADD_PRE(ModelDraw, mark_dark_link_model_for_draw);
     ADD_POST(LightTevColorTypeMaji, reapply_tunic_override_after_lighting);
-    ADD_POST(LightTevColorTypeMaji, apply_dark_link_after_lighting);
     ADD_POST(SettingTevStruct, apply_ice_arrow_shader_after_tev_setup);
-    ADD_PRE(MaterialMakeDisplayList, apply_dark_link_material_before_display);
-    ADD_PRE(MaterialDiff, apply_dark_link_material_diff);
-    ADD_PRE(ShapeDraw, apply_dark_link_terminal_output_before_shape_draw);
-    ADD_POST(DamageMagnification, double_dark_link_incoming_damage);
-    ADD_PRE(SwordAtParam, apply_outgoing_sword_damage_modifiers);
-    ADD_PRE(CylinderAtParam, apply_outgoing_cylinder_sword_damage_modifiers);
-    ADD_POST(ModelDraw, restore_dark_link_model_after_draw);
+    ADD_PRE(MaterialDiff, dawnlight::apply_goron_tunic_material_diff);
+    ADD_POST(DamageMagnification, dawnlight::double_dark_link_incoming_damage);
+    ADD_PRE(SwordAtParam, dawnlight::apply_outgoing_sword_damage_modifiers);
+    ADD_PRE(CylinderAtParam, dawnlight::apply_outgoing_cylinder_sword_damage_modifiers);
     ADD_POST(ModelCalc, update_hover_magic_after_model_calc);
     ADD_POST(SetWaterDropColor, tint_goron_tunic);
     ADD_POST(ItemExecute, collect_nearby_rupees);
@@ -661,7 +696,6 @@ MOD_EXPORT ModResult mod_initialize(ModError* error) {
     (void)&mod_meta_header_record;
     (void)&mod_meta_import_svc_te_items;
     g_darkLinkFormActive = false;
-    g_darkLinkFormBlend = 0.0f;
     g_darkLinkOutgoingDamageConfigReadFailureReported = false;
     g_giantMaskOutgoingDamageConfigReadFailureReported = false;
     g_hoverPlaneMenuQueryFailureReported = false;
@@ -687,9 +721,6 @@ MOD_EXPORT ModResult mod_initialize(ModError* error) {
     g_sitMusicAudioManagerUnavailableReported = false;
     g_sitMusicReportedFailureTrack = 0;
     g_sitMusicWaveFailureTrack = 0;
-    g_darkLinkDrawModelData = nullptr;
-    g_darkLinkAppearanceModelData.fill(nullptr);
-    g_darkLinkAppearanceModelDataCount = 0;
     g_secondaryItemInputHandled = false;
     initialize_ocarina();
     g_hoverPlaneRaiseConfigReadFailureReported = false;
@@ -957,6 +988,10 @@ MOD_EXPORT ModResult mod_initialize(ModError* error) {
     if (result != MOD_OK) {
         return result;
     }
+    result = dawnlight::initialize_fierce_deity_visual(error);
+    if (result != MOD_OK) {
+        return result;
+    }
     svc_log->info(mod_ctx, "secondary inventory wheel initialized");
     (void)error;
     return MOD_OK;
@@ -977,7 +1012,8 @@ MOD_EXPORT ModResult mod_update(ModError*) {
             g_hoverBootsTransitionPending = false;
         }
     }
-    update_dark_link_form_blend();
+    dawnlight::tick_dark_veil(
+        daAlink_getAlinkActorClass(), g_darkLinkFormActive);
     update_sit_action();
     update_ocarina();
     update_sit_music();
@@ -1008,6 +1044,9 @@ MOD_EXPORT ModResult mod_shutdown(ModError*) {
     fire_sphere::stop_effect();
     nayru_love::cancel();
     shutdown_giant_mask();
+    dawnlight::shutdown_dark_veil();
+    dawnlight::shutdown_eye_bloom();
+    dawnlight::shutdown_fierce_deity();
     clear_ice_arrow_water_platforms();
     if (g_secondarySaveObserver != 0) {
         const ModResult result =
@@ -1017,8 +1056,6 @@ MOD_EXPORT ModResult mod_shutdown(ModError*) {
         }
         g_secondarySaveObserver = 0;
     }
-    restore_dark_link_colors();
-    g_darkLinkFormActive = false;
     if (g_sitActionState == SitActionState::Seated) {
         auto* alink = static_cast<daAlink_c*>(dComIfGp_getLinkPlayer());
         if (alink != nullptr && !alink->checkEventRun() &&
@@ -1078,13 +1115,11 @@ MOD_EXPORT ModResult mod_shutdown(ModError*) {
     g_hoverBootsEquipped = false;
     g_giantMaskActive = false;
     g_darkLinkFormActive = false;
-    g_darkLinkFormBlend = 0.0f;
     g_iceArrowSelected = false;
     g_lensOfTruthActive = false;
     g_truthMaskActive = false;
     update_lens_of_truth_poes();
     g_iceArrowFrozenTargets.fill({});
-    g_darkLinkDrawModelData = nullptr;
     g_secondaryItemInputHandled = false;
     g_hoverGroundHeightValid = false;
     g_hoverLandingSequenceActive = false;

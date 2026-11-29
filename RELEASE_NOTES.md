@@ -1,3 +1,9 @@
+# Robin's Wheel and Tweaks v3.1.0
+
+- Fixed Ocarina Songs Collection placement: Songs I is in the last shield position, while Songs II and III use the penultimate and last sword positions.
+- Replaced the Dark Link visuals and transformation with Dawnlight v5.4.2's normal Dark appearance, aura, red eye bloom, and transition effects.
+- Exported Dawnlight's `dev.bezide.dawnlight.fierce_deity_hud` v1.0 state service for Twilit Essentials Online to query Dark Link activation.
+
 # Robin's Wheel and Tweaks v3.0.0
 
 - Fixed the Twilight Ward/Magic Armor crash when Link dies without enough rupees, including lava and void-room resets.

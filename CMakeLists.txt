@@ -7,7 +7,7 @@ if (NOT DEFINED CMAKE_BUILD_TYPE AND NOT DEFINED ENV{CMAKE_BUILD_TYPE})
     set(CMAKE_BUILD_TYPE "RelWithDebInfo" CACHE STRING "Build type")
 endif ()
 
-project(secondary_inventory_wheel VERSION 3.0.0 LANGUAGES CXX)
+project(secondary_inventory_wheel VERSION 3.1.0 LANGUAGES CXX)
 
 if (NOT DUSKLIGHT_VERSION)
     set(DUSKLIGHT_VERSION "v2.0.3")
@@ -17,7 +17,7 @@ include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/FetchDusklight.cmake")
 add_subdirectory("${DUSKLIGHT_DIR}/sdk" dusklight-sdk EXCLUDE_FROM_ALL)
 
 add_mod(secondary_inventory_wheel
-    FEATURES game
+    FEATURES game webgpu
     SOURCES src/mod.cpp
     MOD_JSON mod.json
     RES_DIR res
