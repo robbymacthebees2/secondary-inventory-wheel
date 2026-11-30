@@ -613,6 +613,7 @@ DEFINE_HOOK(&dMenu_Ring_c::isClose, RingIsClose);
 DEFINE_HOOK(&dMw_c::key_wait_proc, KeyWait);
 DEFINE_HOOK(&dMw_c::dMw_ring_create, RingCreate);
 DEFINE_HOOK(&dMw_c::dMw_ring_delete, RingDelete);
+DEFINE_HOOK(&dMw_UP_TRIGGER, UpTrigger);
 DEFINE_HOOK(&dMw_DOWN_TRIGGER, DownTrigger);
 DEFINE_HOOK(&dMw_LEFT_TRIGGER, LeftTrigger);
 DEFINE_HOOK(&dMw_RIGHT_TRIGGER, RightTrigger);

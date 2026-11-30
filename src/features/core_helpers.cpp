@@ -1,3 +1,51 @@
+bool configure_custom_model_lighting(J3DModelData* modelData) {
+    if (modelData == nullptr) {
+        return false;
+    }
+
+    J3DColorChanInfo lightingChannelInfo{};
+    lightingChannelInfo.mEnable = 1;
+    lightingChannelInfo.mMatSrc = GX_SRC_REG;
+    lightingChannelInfo.mLightMask =
+        GX_LIGHT0 | GX_LIGHT1 | GX_LIGHT2 | GX_LIGHT3 |
+        GX_LIGHT4 | GX_LIGHT5 | GX_LIGHT6 | GX_LIGHT7;
+    lightingChannelInfo.mDiffuseFn = GX_DF_CLAMP;
+    lightingChannelInfo.mAttnFn = GX_AF_SPOT;
+    lightingChannelInfo.mAmbSrc = GX_SRC_REG;
+    const J3DColorChan lightingChannel(lightingChannelInfo);
+
+    for (u16 i = 0; i < modelData->getMaterialNum(); ++i) {
+        J3DMaterial* material = modelData->getMaterialNodePointer(i);
+        if (material == nullptr || material->getColorBlock() == nullptr) {
+            return false;
+        }
+
+        material->change();
+        material->getColorBlock()->setColorChanNum(1);
+        material->getColorBlock()->setColorChan(0, lightingChannel);
+        J3DTevBlock* tevBlock = material->getTevBlock();
+        if (tevBlock == nullptr || tevBlock->getTevStageNum() == 0) {
+            return false;
+        }
+        J3DTevStage* stage = tevBlock->getTevStage(0);
+        if (stage == nullptr) {
+            return false;
+        }
+        stage->setTevColorAB(GX_CC_KONST, GX_CC_TEXC);
+        stage->setTevColorCD(GX_CC_RASC, GX_CC_C0);
+        stage->setTevColorOp(
+            GX_TEV_ADD, GX_TB_ZERO, GX_CS_SCALE_4, GX_TRUE, GX_TEVPREV);
+        tevBlock->setTevKColorSel(0, GX_TEV_KCSEL_K0);
+        J3DMaterialAnm* materialAnm = JKR_NEW J3DMaterialAnm();
+        if (materialAnm == nullptr) {
+            return false;
+        }
+        material->setMaterialAnm(materialAnm);
+    }
+
+    return true;
+}
+
 bool wheelOpensDown() {
     int64_t value = kWheelOpensDown;
     return g_wheelOpenDirection != 0 &&

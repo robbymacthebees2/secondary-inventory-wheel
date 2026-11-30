@@ -8,6 +8,7 @@
 
 #include "mods/service.hpp"
 #include "mods/svc/config.h"
+#include "mods/svc/flow.hpp"
 #include "mods/svc/gfx.h"
 #include "mods/svc/hook.hpp"
 #include "mods/svc/interp.h"
@@ -24,6 +25,7 @@
 #include "JSystem/J3DGraphBase/J3DSys.h"
 #include "JSystem/J3DGraphBase/J3DTexture.h"
 #include "JSystem/J3DGraphAnimator/J3DModel.h"
+#include "JSystem/J3DGraphLoader/J3DModelLoader.h"
 #include "JSystem/J2DGraph/J2DGrafContext.h"
 #include "JSystem/J2DGraph/J2DPicture.h"
 #include "JSystem/J2DGraph/J2DTextBox.h"
@@ -37,6 +39,9 @@
 #include "m_Do/m_Do_mtx.h"
 #include "d/actor/d_a_alink.h"
 #include "d/actor/d_a_arrow.h"
+#include "d/actor/d_a_e_ba.h"
+#include "d/actor/d_a_e_bu.h"
+#include "d/actor/d_a_e_yc.h"
 #include "d/actor/d_a_e_po.h"
 #include "d/actor/d_a_ni.h"
 #include "d/actor/d_a_obj_glowSphere.h"
@@ -46,10 +51,12 @@
 #include "d/actor/d_a_npc_chin.h"
 #include "d/d_a_item_static.h"
 #include "d/actor/d_a_npc_tk.h"
+#include "d/actor/d_a_cstaF.h"
 #include "SSystem/SComponent/c_cc_d.h"
 #include "SSystem/SComponent/c_cc_s.h"
 #include "d/d_com_inf_game.h"
 #include "d/d_com_inf_actor.h"
+#include "d/d_drawlist.h"
 #include "d/d_msg_object.h"
 #include "d/d_lib.h"
 #include "d/d_meter2.h"
@@ -75,6 +82,8 @@
 #include "f_op/f_op_view.h"
 #include "f_pc/f_pc_name.h"
 #include "f_pc/f_pc_leaf.h"
+#include "f_pc/f_pc_method.h"
+#include "f_pc/f_pc_manager.h"
 #include "m_Do/m_Do_controller_pad.h"
 #include "m_Do/m_Do_ext.h"
 #include "Z2AudioLib/Z2AudioMgr.h"
@@ -101,11 +110,13 @@
 
 DEFINE_MOD();
 IMPORT_SERVICE(ConfigService, svc_config);
+IMPORT_SERVICE(FlowService, svc_flow);
 IMPORT_SERVICE(GfxService, svc_gfx);
 IMPORT_SERVICE(HookService, svc_hook);
 IMPORT_SERVICE(InterpService, svc_interp);
 IMPORT_SERVICE(LogService, svc_log);
 IMPORT_SERVICE(ResourceService, svc_resource);
+IMPORT_SERVICE(MessageService, svc_message);
 IMPORT_SERVICE(SaveService, svc_save);
 IMPORT_SERVICE_VERSION(UiService, svc_ui, 3u);
 IMPORT_OPTIONAL_SERVICE(TwilitEssentialsItemsService, svc_te_items);
@@ -298,12 +309,9 @@ fpc_ProcID g_shieldSurfBoardId = fpcM_ERROR_PROCESS_ID_e;
 unsigned int g_shieldSurfStartWaitFrames = 0;
 bool g_darkLinkFormActive = false;
 bool g_giantMaskActive = false;
-bool g_giantMaskPhaseRequested = false;
-bool g_giantMaskArchiveLoaded = false;
 bool g_darkLinkOutgoingDamageConfigReadFailureReported = false;
 bool g_giantMaskOutgoingDamageConfigReadFailureReported = false;
 bool g_giantMaskLoadFailed = false;
-request_of_phase_process_class g_giantMaskPhase{};
 JKRExpHeap* g_giantMaskHeap = nullptr;
 J3DModel* g_giantMaskModel = nullptr;
 SitActionState g_sitActionState = SitActionState::Inactive;
@@ -455,10 +463,7 @@ std::array<J2DPicture*, 3> g_shieldSurfWheelItemTex{};
 std::array<ResTIMG*, 3> g_shieldSurfWheelItemBuf{};
 JKRExpHeap* g_shieldSurfWheelItemHeap = nullptr;
 bool g_truthMaskActive = false;
-bool g_truthMaskPhaseRequested = false;
-bool g_truthMaskArchiveLoaded = false;
 bool g_truthMaskLoadFailed = false;
-request_of_phase_process_class g_truthMaskPhase{};
 JKRExpHeap* g_truthMaskHeap = nullptr;
 J3DModel* g_truthMaskModel = nullptr;
 
@@ -617,6 +622,7 @@ ModResult install_hooks() {
     ADD_POST_WITH_OPTIONS(CpadRead, handle_ocarina_input, &ocarinaInputHookOptions);
     ADD_POST(CpadRead, sample_manual_jump_input);
     ADD_POST(PlayerExecute, activate_pending_ocarina_after_player_execute);
+    ADD_PRE(ElegyStatueDraw, render_elegy_statue);
     ADD_PRE(OcarinaCheckDamageAction, suppress_ocarina_damage);
     ADD_PRE(OcarinaGrassWhistleWait, update_ocarina_whistle_wait);
     ADD_POST(OcarinaGrassWhistleWait, finish_ocarina_failure_dialogue);
@@ -653,6 +659,7 @@ ModResult install_hooks() {
     ADD_POST(RingDelete, clear_secondary_wheel);
     ADD_PRE(KeyWait, swap_secondary_assignments_on_key_wait);
     ADD_POST(ExtraButtonsRingSwap, swap_secondary_assignments_on_ring_wait);
+    ADD_PRE(UpTrigger, suppress_up_trigger_during_elegy_menu);
     ADD_PRE(DownTrigger, remap_down_trigger);
     ADD_PRE(LeftTrigger, remap_left_trigger);
     ADD_PRE(RightTrigger, suppress_throne_room_map_right_trigger);
@@ -669,6 +676,7 @@ ModResult install_hooks() {
     ADD_PRE(PlayerExecute, begin_shield_surf_mirror_observation_frame);
     ADD_POST(PlayerExecute, process_shield_surf_transition);
     ADD_POST(PlayerDraw, draw_truth_mask_on_player);
+    ADD_POST(PlayerDraw, draw_giant_mask_on_player);
     ADD_POST(CheckSceneChange, disable_hover_boots_after_scene_change);
     ADD_POST(CheckSceneChange, clear_shield_surf_mirror_observation_after_scene_change);
     ADD_POST(CheckSceneChange, clear_ice_arrow_water_platforms_after_scene_change);
@@ -703,7 +711,12 @@ ModResult install_hooks() {
     ADD_POST(LeafExecute, hold_ice_arrow_target_in_place);
     ADD_POST(LeafExecute, end_ice_arrow_actor_execute);
     ADD_PRE(CollisionSet, suppress_ice_frozen_enemy_attack);
+    ADD_PRE(ExecuteProcessMethod, return_masked_flying_enemies_to_patrol);
+    ADD_PRE(ExecuteProcessMethod, hide_masked_player_from_enemy_execute);
+    ADD_POST(ExecuteProcessMethod, restore_masked_player_after_enemy_execute);
+    ADD_PRE(KargorokExecute, prepare_masked_kargorok_execute);
     ADD_PRE(SearchActorAngleY, hide_truth_masked_player_angle_from_enemy);
+    ADD_PRE(SearchActorAngleX, hide_truth_masked_player_vertical_angle_from_enemy);
     ADD_PRE(SearchActorDistance, hide_truth_masked_player_from_enemy);
     ADD_PRE(SearchActorDistance2, hide_truth_masked_player_from_enemy);
     ADD_PRE(SearchActorDistanceXZ, hide_truth_masked_player_from_enemy);
@@ -716,7 +729,6 @@ ModResult install_hooks() {
     ADD_PRE(CheckSceneChange, suppress_submerged_water_exit);
     ADD_POST(ModelCalc, reapply_tunic_override_after_model_calc);
     ADD_POST(GiantMaskSetMatrix, apply_giant_mask_player_scale);
-    ADD_POST(ModelCalc, draw_giant_mask_on_player);
     ADD_PRE(ModelCalc, offset_sit_model_forward_before_calc);
     ADD_POST(LightTevColorTypeMaji, reapply_tunic_override_after_lighting);
     ADD_POST(SettingTevStruct, apply_ice_arrow_shader_after_tev_setup);
@@ -774,6 +786,10 @@ MOD_EXPORT ModResult mod_initialize(ModError* error) {
     g_twilitQuickAccessRegistrationPending = false;
     g_quickAccessHawkGrassUseActive = false;
     initialize_ocarina();
+    const ModResult elegyFlowResult = initialize_elegy_statue_menu();
+    if (elegyFlowResult != MOD_OK) {
+        return elegyFlowResult;
+    }
     g_hoverPlaneRaiseConfigReadFailureReported = false;
     g_hoverPlaneLowerBindingConfigReadFailureReported = false;
     g_hoverPlaneLowerBindingWasHeld = false;
@@ -1188,9 +1204,6 @@ MOD_EXPORT ModResult mod_shutdown(ModError*) {
         mDoExt_destroyExpHeap(g_truthMaskHeap);
         g_truthMaskHeap = nullptr;
         g_truthMaskModel = nullptr;
-    }
-    if (g_truthMaskPhaseRequested) {
-        dComIfG_resDelete(&g_truthMaskPhase, "N_gD_mskF");
     }
     g_hawkGrassPhase = {};
     g_iceKeesePhase = {};

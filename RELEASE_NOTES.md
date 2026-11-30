@@ -1,3 +1,7 @@
+# Robin's Wheel and Tweaks v3.5.6
+
+- New models for Stone Mask, Elegy of Emptiness, and Giant's Mask.
+
 # Robin's Wheel and Tweaks v3.5.2
 
 - Made the Ocarina usable during safe jump and fall states through Twilit Essentials' normal X/Y/Z item slots and Quick Access, while keeping it unavailable during swimming and Shield Surfing.

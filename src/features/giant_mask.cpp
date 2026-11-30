@@ -1,11 +1,13 @@
-constexpr u16 kGiantMaskModelResource = 4;
-constexpr f32 kGiantMaskModelScaleX = 0.85f;
-constexpr f32 kGiantMaskModelScaleY = 0.42f;
-constexpr f32 kGiantMaskModelScaleZ = 0.35f;
-constexpr f32 kGiantMaskFaceOffsetX = 14.0f;
-constexpr f32 kGiantMaskFaceOffsetY = -8.0f;
+constexpr char kGiantMaskModelResource[] = "giant_mask.bmd";
+constexpr f32 kGiantMaskModelScale = 1.2f;
+constexpr f32 kGiantMaskFaceOffsetX = 8.0f;
+constexpr f32 kGiantMaskFaceOffsetY = -6.0f;
 constexpr s16 kGiantMaskFaceRotationY = 0x4000;
+constexpr s16 kGiantMaskModelLocalRollZ = 0x8000;
 constexpr f32 kGiantMaskPlayerScale = 2.0f;
+constexpr u32 kGiantMaskModelHeapOverhead = 0x40000;
+
+bool g_giantMaskDrawObserved = false;
 
 bool giant_mask_active_for_player(const daAlink_c* player) {
     return player != nullptr && player == daAlink_getAlinkActorClass() &&
@@ -17,10 +19,6 @@ void update_giant_mask_resource() {
         return;
     }
     if (g_giantMaskModel != nullptr) {
-        g_giantMaskArchiveLoaded = true;
-        return;
-    }
-    if (g_giantMaskArchiveLoaded) {
         return;
     }
     if (g_giantMaskHeap != nullptr) {
@@ -30,41 +28,105 @@ void update_giant_mask_resource() {
         return;
     }
 
-    g_giantMaskPhaseRequested = true;
-    const cPhs_Step phase = dComIfG_resLoad(&g_giantMaskPhase, "N_gD_mskF");
-    if (phase == cPhs_COMPLEATE_e) {
-        g_giantMaskArchiveLoaded = true;
-        auto* modelData = static_cast<J3DModelData*>(
-            dComIfG_getObjectRes("N_gD_mskF", kGiantMaskModelResource));
-        if (modelData == nullptr) {
-            svc_log->error(mod_ctx, "Failed to get the Giant's Mask model resource");
-            g_giantMaskLoadFailed = true;
-            return;
-        }
+    ResourceBuffer modelResource = RESOURCE_BUFFER_INIT;
+    const ModResult result =
+        svc_resource->load(mod_ctx, kGiantMaskModelResource, &modelResource);
+    if (result != MOD_OK || modelResource.data == nullptr) {
+        svc_resource->free(mod_ctx, &modelResource);
+        svc_log->error(
+            mod_ctx, "Failed to load the custom Giant's Mask model resource");
+        g_giantMaskLoadFailed = true;
+        return;
+    }
+    if (modelResource.size < 8 ||
+        std::memcmp(modelResource.data, "J3D2bmd3", 8) != 0 ||
+        modelResource.size >
+            std::numeric_limits<u32>::max() - kGiantMaskModelHeapOverhead)
+    {
+        svc_resource->free(mod_ctx, &modelResource);
+        svc_log->error(
+            mod_ctx, "Custom Giant's Mask BMD has an invalid signature or size");
+        g_giantMaskLoadFailed = true;
+        return;
+    }
 
-        g_giantMaskHeap = JKRExpHeap::create(0x40000, mDoExt_getGameHeap(), true);
-        if (g_giantMaskHeap == nullptr) {
-            svc_log->error(mod_ctx, "Failed to create the Giant's Mask model heap");
-            g_giantMaskLoadFailed = true;
-            return;
-        }
+    g_giantMaskHeap = JKRExpHeap::create(
+        static_cast<u32>(modelResource.size) + kGiantMaskModelHeapOverhead,
+        mDoExt_getGameHeap(), true);
+    if (g_giantMaskHeap == nullptr) {
+        svc_resource->free(mod_ctx, &modelResource);
+        svc_log->error(mod_ctx, "Failed to create the Giant's Mask model heap");
+        g_giantMaskLoadFailed = true;
+        return;
+    }
 
-        JKRHeap* previousHeap = mDoExt_setCurrentHeap(g_giantMaskHeap);
+    void* modelBuffer = g_giantMaskHeap->alloc(
+        static_cast<u32>(modelResource.size), 0x20);
+    if (modelBuffer == nullptr) {
+        svc_resource->free(mod_ctx, &modelResource);
+        mDoExt_destroyExpHeap(g_giantMaskHeap);
+        g_giantMaskHeap = nullptr;
+        svc_log->error(mod_ctx, "Failed to allocate the Giant's Mask model buffer");
+        g_giantMaskLoadFailed = true;
+        return;
+    }
+    std::memcpy(modelBuffer, modelResource.data, modelResource.size);
+    svc_resource->free(mod_ctx, &modelResource);
+
+    JKRHeap* previousHeap = mDoExt_setCurrentHeap(g_giantMaskHeap);
+    J3DModelData* modelData =
+        J3DModelLoaderDataBase::load(modelBuffer, 0x59020010);
+    bool modelReady =
+        modelData != nullptr && modelData->getMaterialNum() > 0 &&
+        modelData->getShapeNum() > 0;
+    const char* modelFailureMessage = nullptr;
+    if (modelData == nullptr) {
+        modelFailureMessage =
+            "J3D loader rejected the custom Giant's Mask BMD";
+    } else if (modelData->getMaterialNum() == 0 ||
+               modelData->getShapeNum() == 0)
+    {
+        modelFailureMessage =
+            "Custom Giant's Mask BMD has no materials or shapes";
+    }
+    if (modelReady) {
+        modelReady = configure_custom_model_lighting(modelData);
+        if (!modelReady) {
+            modelFailureMessage =
+                "Failed to configure lighting for the custom Giant's Mask";
+        }
+    }
+    if (modelReady) {
+        modelReady = modelData->newSharedDisplayList(
+            J3DMdlFlag_UseSingleDL) == kJ3DError_Success;
+        if (modelReady) {
+            modelData->simpleCalcMaterial(const_cast<MtxP>(j3dDefaultMtx));
+            modelData->makeSharedDL();
+        } else {
+            modelFailureMessage =
+                "Failed to create the Giant's Mask shared display list";
+        }
+    }
+    if (modelReady) {
         g_giantMaskModel =
             mDoExt_J3DModel__create(modelData, 0x80000, 0x11000084);
-        mDoExt_setCurrentHeap(previousHeap);
         if (g_giantMaskModel == nullptr) {
-            mDoExt_destroyExpHeap(g_giantMaskHeap);
-            g_giantMaskHeap = nullptr;
-            svc_log->error(mod_ctx, "Failed to create the Giant's Mask model");
-            g_giantMaskLoadFailed = true;
-            return;
+            modelFailureMessage =
+                "Failed to create a J3D model for the custom Giant's Mask";
         }
-        svc_log->info(mod_ctx, "Giant's Mask model loaded from N_gD_mskF resource 4");
-    } else if (phase == cPhs_ERROR_e || phase == cPhs_UNK3_e) {
-        svc_log->error(mod_ctx, "Failed to load the Giant's Mask model archive");
-        g_giantMaskLoadFailed = true;
     }
+    mDoExt_setCurrentHeap(previousHeap);
+    if (g_giantMaskModel == nullptr) {
+        mDoExt_destroyExpHeap(g_giantMaskHeap);
+        g_giantMaskHeap = nullptr;
+        svc_log->error(
+            mod_ctx, modelFailureMessage != nullptr
+                ? modelFailureMessage
+                : "Failed to create the custom Giant's Mask model");
+        g_giantMaskLoadFailed = true;
+        return;
+    }
+    svc_log->info(mod_ctx, "Custom Giant's Mask model loaded");
 }
 
 void update_giant_mask() {
@@ -99,13 +161,18 @@ void draw_giant_mask_on_player(ModContext*, void* args, void*, void*) {
     if (!giant_mask_active_for_player(player) || g_giantMaskModel == nullptr) {
         return;
     }
+    if (!g_giantMaskDrawObserved) {
+        svc_log->info(mod_ctx, "Giant's Mask draw hook reached");
+        g_giantMaskDrawObserved = true;
+    }
 
     mDoMtx_stack_c::copy(player->getHeadMtx());
     mDoMtx_stack_c::transM(
         kGiantMaskFaceOffsetX, kGiantMaskFaceOffsetY, 0.0f);
     mDoMtx_stack_c::YrotM(kGiantMaskFaceRotationY);
+    mDoMtx_stack_c::ZrotM(kGiantMaskModelLocalRollZ);
     mDoMtx_stack_c::scaleM(
-        kGiantMaskModelScaleX, kGiantMaskModelScaleY, kGiantMaskModelScaleZ);
+        kGiantMaskModelScale, kGiantMaskModelScale, kGiantMaskModelScale);
     g_giantMaskModel->setBaseTRMtx(mDoMtx_stack_c::get());
 
     dKy_tevstr_c tevStr{};
@@ -129,12 +196,7 @@ void shutdown_giant_mask() {
         mDoExt_destroyExpHeap(g_giantMaskHeap);
         g_giantMaskHeap = nullptr;
     }
-    if (g_giantMaskPhaseRequested) {
-        dComIfG_resDelete(&g_giantMaskPhase, "N_gD_mskF");
-    }
-    g_giantMaskPhase = {};
-    g_giantMaskPhaseRequested = false;
-    g_giantMaskArchiveLoaded = false;
+    g_giantMaskDrawObserved = false;
     g_giantMaskLoadFailed = false;
 }
 

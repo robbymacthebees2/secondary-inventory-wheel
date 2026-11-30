@@ -59,7 +59,7 @@ The Items service v1.1 has no selection/hover callback or non-assignable-item op
 
 ## Credits and thanks
 
-Thanks to F1mmel for the Twilit Essentials Items service, and to Bez for the Dark Link visual effects and Manual Jump.
+Thanks to F1mmel for the Twilit Essentials Items service, Bez for the Dark Link visual effects and Manual Jump, and Robin for the custom Giant's Mask model and textures.
 
 ## Bundled icon credits
 

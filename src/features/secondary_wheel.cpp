@@ -995,6 +995,11 @@ HookAction suppress_throne_room_map_right_trigger(ModContext*, void*, void* retv
 }
 
 HookAction remap_down_trigger(ModContext*, void*, void* retval, void*) {
+    if (elegy_statue_menu_is_active()) {
+        *static_cast<BOOL*>(retval) = FALSE;
+        return HOOK_SKIP_ORIGINAL;
+    }
+
     if (mapOpensDown() &&
         (g_keyWaitDepth > 0 || g_secondaryRing != nullptr))
     {
@@ -1005,6 +1010,11 @@ HookAction remap_down_trigger(ModContext*, void*, void* retval, void*) {
 }
 
 HookAction remap_left_trigger(ModContext*, void*, void* retval, void*) {
+    if (elegy_statue_menu_is_active()) {
+        *static_cast<BOOL*>(retval) = FALSE;
+        return HOOK_SKIP_ORIGINAL;
+    }
+
     if (mapOpensDown() && g_keyWaitDepth > 0) {
         *static_cast<BOOL*>(retval) = false;
         return HOOK_SKIP_ORIGINAL;
@@ -1014,6 +1024,15 @@ HookAction remap_left_trigger(ModContext*, void*, void* retval, void*) {
         return HOOK_SKIP_ORIGINAL;
     }
     return HOOK_CONTINUE;
+}
+
+HookAction suppress_up_trigger_during_elegy_menu(ModContext*, void*, void* retval, void*) {
+    if (!elegy_statue_menu_is_active()) {
+        return HOOK_CONTINUE;
+    }
+
+    *static_cast<BOOL*>(retval) = FALSE;
+    return HOOK_SKIP_ORIGINAL;
 }
 
 HookAction prepare_secondary_wheel(ModContext*, void* args, void*, void*) {
