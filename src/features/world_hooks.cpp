@@ -69,6 +69,28 @@ HookAction preserve_hover_plane_raise_takeoff(ModContext*, void* args, void*, vo
     return HOOK_CONTINUE;
 }
 
+daAlink_c* g_hoverPlaneActionGroundInjectedFor = nullptr;
+
+HookAction inject_hover_plane_ground_for_action(
+    ModContext*, void* args, void*, void*)
+{
+    g_hoverPlaneActionGroundInjectedFor = nullptr;
+    auto* alink = mods::arg<daAlink_c*>(args, 0);
+    if (is_hover_boots_hovering(alink)) {
+        alink->mLinkAcch.SetGroundHit();
+        g_hoverPlaneActionGroundInjectedFor = alink;
+    }
+    return HOOK_CONTINUE;
+}
+
+void restore_hover_plane_ground_after_action(ModContext*, void* args, void*, void*) {
+    auto* alink = mods::arg<daAlink_c*>(args, 0);
+    if (alink != nullptr && alink == g_hoverPlaneActionGroundInjectedFor) {
+        alink->mLinkAcch.ClrGroundHit();
+    }
+    g_hoverPlaneActionGroundInjectedFor = nullptr;
+}
+
 HookAction prepare_hover_plane_raise_ground_check(
     ModContext*, void* args, void*, void*)
 {
@@ -118,6 +140,7 @@ void maintain_hover_height(ModContext*, void* args, void*, void*) {
     const bool shieldSurfOnHoverPlane =
         alink != nullptr && g_shieldSurfActive && g_shieldSurfHoverPlaneActive &&
         alink->checkBoardRide() &&
+        !(g_hoverPlaneRaiseJumpActive && g_hoverPlaneRaiseJumpOnBoard) &&
         g_hoverGroundHeightValid &&
         alink->speed.y <= 0.0f &&
         alink->current.pos.y <= g_hoverGroundHeight + 1.0f;

@@ -1,3 +1,7 @@
+# Robin's Wheel and Tweaks v3.5.7
+
+- Fix for hoverboots and shield surf
+
 # Robin's Wheel and Tweaks v3.5.6
 
 - New models for Stone Mask, Elegy of Emptiness, and Giant's Mask.

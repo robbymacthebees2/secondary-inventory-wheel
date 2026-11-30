@@ -476,6 +476,7 @@ HookAction prepare_shield_surf_hover_plane_board_common(
     g_shieldSurfHoverPlaneGroundInjected = false;
     auto* alink = mods::arg<daAlink_c*>(args, 0);
     if (g_shieldSurfActive && alink != nullptr && alink->checkBoardRide() &&
+        !(g_hoverPlaneRaiseJumpActive && g_hoverPlaneRaiseJumpOnBoard) &&
         alink->speed.y <= 0.0f && is_shield_surf_on_hover_plane(alink) &&
         g_shieldSurfGroundPolygonValid)
     {

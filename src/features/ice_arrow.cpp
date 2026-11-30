@@ -599,6 +599,7 @@ DEFINE_HOOK(&daAlink_c::setSandShapeOffset, SetSandShapeOffset);
 DEFINE_HOOK(&daAlink_c::checkWaterPolygonUnder, CheckWaterPolygonUnder);
 DEFINE_HOOK(&daAlink_c::checkPolyDamage, CheckPolyDamage);
 DEFINE_HOOK(&daAlink_c::setHeavyBoots, SetHeavyBoots);
+DEFINE_HOOK(&daAlink_c::checkNormalAction, CheckNormalAction);
 DEFINE_HOOK_SYMBOL(
     "cBgS::GetTriPla", bool(const cBgS*, const cBgS_PolyInfo*, cM3dGPla*),
     ShieldSurfGetTriPla);

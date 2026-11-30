@@ -163,10 +163,18 @@ bool hoverBootsAirwalkingEnabled() {
 }
 
 bool is_hover_boots_hovering(const daAlink_c* alink) {
-    return alink != nullptr && hoverBootsAirwalkingEnabled() && g_hoverBootsEquipped &&
-           g_hoverGroundHeightValid && g_hoverAtSurface &&
-           !alink->mLinkAcch.ChkGroundHit() && !alink->checkEventRun() &&
-           !alink->checkModeFlg(daAlink_c::MODE_SWIMMING);
+    if (alink == nullptr || !hoverBootsAirwalkingEnabled() ||
+        !g_hoverBootsEquipped || !g_hoverGroundHeightValid ||
+        alink->mLinkAcch.ChkGroundHit() || alink->checkEventRun() ||
+        alink->checkModeFlg(daAlink_c::MODE_SWIMMING))
+    {
+        return false;
+    }
+
+    const bool settledAtPlane =
+        std::abs(alink->current.pos.y - g_hoverGroundHeight) <= 1.0f &&
+        alink->speed.y <= 0.0f;
+    return g_hoverAtSurface || settledAtPlane;
 }
 
 bool rupeeMagnetEnabled() {

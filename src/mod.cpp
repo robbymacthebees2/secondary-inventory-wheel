@@ -602,6 +602,8 @@ ModResult install_hooks() {
     ADD_PRE(ManualJumpProcAutoJump, before_manual_jump_proc_auto_jump);
     ADD_PRE(ManualJumpCommonProcInit, before_manual_jump_common_proc_init);
     ADD_PRE(CheckAutoJumpAction, handle_hover_airborne_action);
+    ADD_PRE(CheckNormalAction, inject_hover_plane_ground_for_action);
+    ADD_POST(CheckNormalAction, restore_hover_plane_ground_after_action);
     ADD_PRE(ProcHangStartInit, suppress_hover_ledge_grab);
     ADD_PRE(ProcHangFallStartInit, suppress_hover_ledge_grab);
     ADD_PRE(CheckLandAction, land_on_lava_surface);
