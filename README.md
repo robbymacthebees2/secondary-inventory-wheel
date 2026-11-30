@@ -2,6 +2,8 @@
 
 A Dusklight mod for *The Legend of Zelda: Twilight Princess* with a secondary item wheel, optional movement and combat features, and integration with Twilit Essentials' Modded item page.
 
+MAKE SURE TO DISABLE DAWNLIGHT IF YOU WANT TO USE MY MOD
+
 ## Twilit Essentials item page
 
 Version 3.5.1 registers 13 mod items through the Twilit Essentials Items service (service major 1, minor 1): Hawk Grass, Hover Boots, Dark Link Form, Ice Arrow, Lens of Truth, Stone Mask, Din's Fire, Nayru's Love, Giant's Mask, Ocarina, Shield Surf, Sit, and Goron Tunic. Assign items to X, Y, or Z from the Modded page in the vanilla item wheel or Advanced UI.
