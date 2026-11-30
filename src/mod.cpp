@@ -7,6 +7,7 @@
 #include <chrono>
 
 #include "mods/service.hpp"
+#include "mods/svc/audio_res.h"
 #include "mods/svc/config.h"
 #include "mods/svc/flow.hpp"
 #include "mods/svc/gfx.h"
@@ -110,6 +111,7 @@
 
 DEFINE_MOD();
 IMPORT_SERVICE(ConfigService, svc_config);
+IMPORT_SERVICE(AudioResService, svc_audio_res);
 IMPORT_SERVICE(FlowService, svc_flow);
 IMPORT_SERVICE(GfxService, svc_gfx);
 IMPORT_SERVICE(HookService, svc_hook);
@@ -192,8 +194,16 @@ constexpr f32 kRupeeMagnetBaseRadius = 300.0f;
 constexpr int64_t kOutgoingDamageDefaultPercent = 100;
 constexpr int64_t kOutgoingDamageMinPercent = 100;
 constexpr int64_t kOutgoingDamageMaxPercent = 1000;
-constexpr u32 kSitMusicBgmId = Z2BGM_MENU_SELECT;
-constexpr size_t kSitMusicOptionCount = 1;
+constexpr u32 kSitMusicBossaNovaTrackToken = 1;
+constexpr u32 kSitMusicGoronLullabyTrackToken = 2;
+constexpr u32 kSitMusicMinuetOfForestTrackToken = 3;
+constexpr u32 kSitMusicNocturneOfShadowTrackToken = 4;
+constexpr u32 kSitMusicForestTempleTrackToken = 5;
+constexpr u32 kSitMusicDragonRoostTrackToken = 6;
+constexpr u32 kSitMusicOoTTrackToken = 7;
+constexpr u32 kSitMusicOutsetIslandTrackToken = 8;
+constexpr u32 kSitMusicGanondorfTrackToken = 9;
+constexpr size_t kSitMusicOptionCount = 9;
 
 struct SitMusicWaveMapping {
     u32 track;
@@ -209,11 +219,21 @@ struct SitMusicWaveSnapshot {
     u8 loadedWave1 = 0;
     u8 loadedWave2 = 0;
     u32 mainTrack = static_cast<u32>(-1);
+    u32 streamTrack = static_cast<u32>(-1);
     u8 mainStatus = 0xff;
+    f32 streamMaster = 1.0f;
 };
 
 constexpr SitMusicWaveMapping kSitMusicWaveMappings[] = {
-    {Z2BGM_MENU_SELECT, 0, 0},
+    {kSitMusicBossaNovaTrackToken, 0, 0},
+    {kSitMusicGoronLullabyTrackToken, 0, 0},
+    {kSitMusicMinuetOfForestTrackToken, 0, 0},
+    {kSitMusicNocturneOfShadowTrackToken, 0, 0},
+    {kSitMusicForestTempleTrackToken, 0, 0},
+    {kSitMusicDragonRoostTrackToken, 0, 0},
+    {kSitMusicOoTTrackToken, 0, 0},
+    {kSitMusicOutsetIslandTrackToken, 0, 0},
+    {kSitMusicGanondorfTrackToken, 0, 0},
 };
 
 enum class SecondaryIconContext : u8 {
@@ -271,6 +291,15 @@ std::array<std::array<char, 48>, kSitMusicOptionCount> g_sitMusicOptionLabelStor
 std::array<const char*, kSitMusicOptionCount> g_sitMusicOptionLabels{};
 bool g_sitMusicOptionsInitialized = false;
 u32 g_sitMusicActiveTrack = 0;
+u32 g_sitMusicStreamSoundId = 0;
+u32 g_sitMusicGoronLullabySoundId = 0;
+u32 g_sitMusicMinuetOfForestSoundId = 0;
+u32 g_sitMusicNocturneOfShadowSoundId = 0;
+u32 g_sitMusicForestTempleSoundId = 0;
+u32 g_sitMusicDragonRoostSoundId = 0;
+u32 g_sitMusicOoTSoundId = 0;
+u32 g_sitMusicOutsetIslandSoundId = 0;
+u32 g_sitMusicGanondorfSoundId = 0;
 bool g_sitMusicAreaFadePending = false;
 u16 g_sitMusicAreaFadeFrames = 0;
 bool g_sitMusicAreaFadeTimeoutReported = false;
@@ -787,6 +816,10 @@ MOD_EXPORT ModResult mod_initialize(ModError* error) {
     g_secondaryItemInputHandled = false;
     g_twilitQuickAccessRegistrationPending = false;
     g_quickAccessHawkGrassUseActive = false;
+    const ModResult sitMusicResult = initialize_sit_music_stream();
+    if (sitMusicResult != MOD_OK) {
+        return sitMusicResult;
+    }
     initialize_ocarina();
     const ModResult elegyFlowResult = initialize_elegy_statue_menu();
     if (elegyFlowResult != MOD_OK) {
@@ -1057,8 +1090,10 @@ MOD_EXPORT ModResult mod_initialize(ModError* error) {
         svc_log->error(mod_ctx, "failed to read Sit music setting");
         return result;
     }
-    if (sitMusicTrack != 0) {
-        svc_log->warn(mod_ctx, "reset legacy Sit music selection to File Select");
+    if (sitMusicTrack < 0 ||
+        sitMusicTrack >= static_cast<int64_t>(kSitMusicOptionCount))
+    {
+        svc_log->warn(mod_ctx, "reset legacy Sit music selection to New Wave Bossa Nova");
         result = svc_config->set_int(mod_ctx, g_sitMusicTrack, 0);
         if (result != MOD_OK) {
             svc_log->error(mod_ctx, "failed to reset invalid Sit music selection");

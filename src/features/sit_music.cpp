@@ -1,5 +1,146 @@
-u32 sit_music_playback_id(Z2SeqMgr* sequenceManager, u32) {
-    return sequenceManager->getMainBgmID();
+ModResult register_sit_music_stream(
+    const char* path, const char* name, AudioSoundTableHandle* outHandle,
+    u32* outSoundId)
+{
+    uint16_t streamId = 0;
+    const ModResult result = svc_audio_res->add_sound_table_stream(
+        mod_ctx, path, nullptr, outHandle, &streamId);
+    if (result != MOD_OK) {
+        char message[128];
+        std::snprintf(
+            message, sizeof(message), "failed to register %s audio stream", name);
+        svc_log->error(mod_ctx, message);
+        return result;
+    }
+
+    *outSoundId = static_cast<u32>(JAISoundID(2, 0, streamId));
+    return MOD_OK;
+}
+
+ModResult initialize_sit_music_stream() {
+    struct StreamRegistration {
+        const char* path;
+        const char* name;
+        u32* soundId;
+    };
+    const StreamRegistration registrations[kSitMusicOptionCount] = {
+        {"/Audiores/Stream/new_wave_bossa_nova.ast", "New Wave Bossa Nova",
+         &g_sitMusicStreamSoundId},
+        {"/Audiores/Stream/goron_lullaby.ast", "Goron Lullaby",
+         &g_sitMusicGoronLullabySoundId},
+        {"/Audiores/Stream/minuet_of_forest.ast", "Minuet of Forest",
+         &g_sitMusicMinuetOfForestSoundId},
+        {"/Audiores/Stream/nocturne_of_shadow.ast", "Nocturne of Shadow",
+         &g_sitMusicNocturneOfShadowSoundId},
+        {"/Audiores/Stream/forest_temple.ast", "Forest Temple",
+         &g_sitMusicForestTempleSoundId},
+        {"/Audiores/Stream/dragon_roost.ast", "Dragon Roost",
+         &g_sitMusicDragonRoostSoundId},
+        {"/Audiores/Stream/oot.ast", "OoT", &g_sitMusicOoTSoundId},
+        {"/Audiores/Stream/outset_island.ast", "Outset Island",
+         &g_sitMusicOutsetIslandSoundId},
+        {"/Audiores/Stream/ganondorf.ast", "Ganondorf",
+         &g_sitMusicGanondorfSoundId},
+    };
+    AudioSoundTableHandle handles[kSitMusicOptionCount]{};
+    for (size_t i = 0; i < kSitMusicOptionCount; ++i) {
+        *registrations[i].soundId = 0;
+        const ModResult result = register_sit_music_stream(
+            registrations[i].path, registrations[i].name, &handles[i],
+            registrations[i].soundId);
+        if (result != MOD_OK) {
+            for (size_t registered = 0; registered < i; ++registered) {
+                const ModResult cleanupResult = svc_audio_res->remove_sound_table(
+                    mod_ctx, handles[registered]);
+                if (cleanupResult != MOD_OK) {
+                    svc_log->error(
+                        mod_ctx,
+                        "failed to remove partial Sit music stream registration");
+                }
+            }
+            return result;
+        }
+    }
+    return MOD_OK;
+}
+
+u32 sit_music_stream_sound_id(u32 track) {
+    switch (track) {
+    case kSitMusicBossaNovaTrackToken:
+        return g_sitMusicStreamSoundId;
+    case kSitMusicGoronLullabyTrackToken:
+        return g_sitMusicGoronLullabySoundId;
+    case kSitMusicMinuetOfForestTrackToken:
+        return g_sitMusicMinuetOfForestSoundId;
+    case kSitMusicNocturneOfShadowTrackToken:
+        return g_sitMusicNocturneOfShadowSoundId;
+    case kSitMusicForestTempleTrackToken:
+        return g_sitMusicForestTempleSoundId;
+    case kSitMusicDragonRoostTrackToken:
+        return g_sitMusicDragonRoostSoundId;
+    case kSitMusicOoTTrackToken:
+        return g_sitMusicOoTSoundId;
+    case kSitMusicOutsetIslandTrackToken:
+        return g_sitMusicOutsetIslandSoundId;
+    case kSitMusicGanondorfTrackToken:
+        return g_sitMusicGanondorfSoundId;
+    default:
+        return 0;
+    }
+}
+
+u32 sit_music_track_from_selection(int64_t selection) {
+    switch (selection) {
+    case 0:
+        return kSitMusicBossaNovaTrackToken;
+    case 1:
+        return kSitMusicGoronLullabyTrackToken;
+    case 2:
+        return kSitMusicMinuetOfForestTrackToken;
+    case 3:
+        return kSitMusicNocturneOfShadowTrackToken;
+    case 4:
+        return kSitMusicForestTempleTrackToken;
+    case 5:
+        return kSitMusicDragonRoostTrackToken;
+    case 6:
+        return kSitMusicOoTTrackToken;
+    case 7:
+        return kSitMusicOutsetIslandTrackToken;
+    case 8:
+        return kSitMusicGanondorfTrackToken;
+    default:
+        return 0;
+    }
+}
+
+const char* sit_music_track_name(u32 track) {
+    switch (track) {
+    case kSitMusicBossaNovaTrackToken:
+        return "New Wave Bossa Nova";
+    case kSitMusicGoronLullabyTrackToken:
+        return "Goron Lullaby";
+    case kSitMusicMinuetOfForestTrackToken:
+        return "Minuet of Forest";
+    case kSitMusicNocturneOfShadowTrackToken:
+        return "Nocturne of Shadow";
+    case kSitMusicForestTempleTrackToken:
+        return "Forest Temple";
+    case kSitMusicDragonRoostTrackToken:
+        return "Dragon Roost";
+    case kSitMusicOoTTrackToken:
+        return "OoT";
+    case kSitMusicOutsetIslandTrackToken:
+        return "Outset Island";
+    case kSitMusicGanondorfTrackToken:
+        return "Ganondorf";
+    default:
+        return "Unknown Sit music";
+    }
+}
+
+u32 sit_music_playback_id(Z2SeqMgr* sequenceManager) {
+    return sequenceManager->getStreamBgmID();
 }
 
 const SitMusicWaveMapping* sit_music_wave_mapping(u32 track) {
@@ -73,7 +214,10 @@ bool prepare_sit_music_scene_waves(const SitMusicWaveMapping* mapping) {
         g_sitMusicWaveSnapshot.loadedWave1 = sceneManager->loadedBgmWave_1;
         g_sitMusicWaveSnapshot.loadedWave2 = sceneManager->loadedBgmWave_2;
         g_sitMusicWaveSnapshot.mainTrack = sequenceManager->getMainBgmID();
+        g_sitMusicWaveSnapshot.streamTrack = sequenceManager->getStreamBgmID();
         g_sitMusicWaveSnapshot.mainStatus = sequenceManager->mBgmStatus;
+        g_sitMusicWaveSnapshot.streamMaster =
+            sequenceManager->mStreamBgmMaster.getIntensity();
         set_sit_music_battle_override(sequenceManager);
         if (sequenceManager->mMainBgmHandle) {
             sequenceManager->mMainBgmHandle->stop(0);
@@ -263,7 +407,7 @@ void update_sit_music_wave_cleanup() {
     const int64_t selection = g_sitActionState == SitActionState::Seated
         ? sitMusicSelection()
         : -1;
-    const u32 selectedTrack = selection == 0 ? kSitMusicBgmId : 0;
+    const u32 selectedTrack = sit_music_track_from_selection(selection);
     const u32 waveTrack = selectedTrack;
     const SitMusicWaveMapping* selectedMapping =
         g_sitMusicReportedFailureTrack == selectedTrack
@@ -331,43 +475,36 @@ bool start_sit_music_track(u32 selectedTrack) {
     }
 
     const u32 track = selectedTrack;
+    const u32 soundId = sit_music_stream_sound_id(track);
+    if (soundId == 0) {
+        return false;
+    }
     if (!prepare_sit_music_waves(track)) {
         return false;
     }
     set_sit_music_battle_override(sequenceManager);
 
-    if (sequenceManager->mFanfareID == track) {
-        sequenceManager->mFanfareID = static_cast<JAISoundID>(-1);
-    }
-    if (sequenceManager->mFanfareHandle &&
-        sequenceManager->mFanfareHandle->getID() == track)
-    {
-        sequenceManager->mFanfareHandle->stop(0);
-        sequenceManager->mFanfareHandle.releaseSound();
-        sequenceManager->mFanfareCount = 0;
-    }
-    if (sequenceManager->mSubBgmHandle)
-    {
+    if (sequenceManager->mSubBgmHandle) {
         sequenceManager->mSubBgmHandle->stop(0);
         sequenceManager->mSubBgmHandle.releaseSound();
     }
-    sequenceManager->bgmStart(
-        track, Z2Param::BGM_CROSS_FADEIN_TIME, 0);
-    const bool started = sequenceManager->getMainBgmID() == track;
-    if (started) {
-        sequenceManager->mBgmStatus = 0xff;
-    }
+    sequenceManager->bgmStreamPrepare(soundId);
+    sequenceManager->bgmStreamPlay();
+    const bool started = sequenceManager->getStreamBgmID() == soundId;
     if (!started) {
         log_sit_music_start_failure(
-            selectedTrack, sit_music_playback_id(sequenceManager, track));
+            selectedTrack, sit_music_playback_id(sequenceManager));
         return false;
     }
+    sequenceManager->mMainBgmMaster.fadeIn(
+        Z2Param::BGM_CROSS_FADEIN_TIME);
     sequenceManager->field_0xb8 = -1;
     g_sitMusicActiveTrack = selectedTrack;
     if (g_sitMusicLastStartedTrack != selectedTrack) {
         char message[128];
         std::snprintf(message, sizeof(message),
-                      "Sit music started: File Select (%08x)", track);
+                      "Sit music started: %s (%08x)",
+                      sit_music_track_name(selectedTrack), soundId);
         svc_log->info(mod_ctx, message);
         g_sitMusicLastStartedTrack = selectedTrack;
     }
@@ -381,8 +518,9 @@ void log_sit_music_start_failure(u32 selectedTrack, u32 activeTrack) {
 
     char message[128];
     std::snprintf(message, sizeof(message),
-                  "Sit music File Select (%08x) could not start on its playback handle; active ID is %08x",
-                  selectedTrack, activeTrack);
+                  "Sit music %s (%08x) could not start on its playback handle; active ID is %08x",
+                  sit_music_track_name(selectedTrack),
+                  sit_music_stream_sound_id(selectedTrack), activeTrack);
     svc_log->warn(mod_ctx, message);
     g_sitMusicReportedFailureTrack = selectedTrack;
 }
@@ -415,63 +553,73 @@ bool restore_sit_music_scene_waves() {
     if (sequenceManager == nullptr || sceneManager == nullptr) {
         return false;
     }
-    auto* sectionHeap = JAUSectionHeap::getInstance();
-    auto* waveBank = sectionHeap != nullptr
-        ? sectionHeap->getWaveBankTable().getWaveBank(1) : nullptr;
-    if (waveBank == nullptr) {
-        return false;
-    }
+    const SitMusicWaveMapping* mapping =
+        sit_music_wave_mapping(g_sitMusicWaveTrack);
+    bool restoreWaves = mapping != nullptr &&
+        (mapping->wave1 != 0 || mapping->wave2 != 0);
     for (u32 wave = 1; wave < g_sitMusicOwnedWaves.size(); ++wave) {
-        if (!g_sitMusicOwnedWaves[wave]) {
-            continue;
-        }
-
-        const s32 status = sceneManager->getBgmLoadStatus(wave);
-        if (status == 1) {
-            return false;
-        }
-        if (status == 2 && !sceneManager->eraseBgmWave(wave)) {
-            return false;
-        }
-        g_sitMusicOwnedWaves[wave] = false;
-        g_sitMusicWaveReleaseScheduled[wave] = false;
-        g_sitMusicWaveReleaseFrames[wave] = 0;
+        restoreWaves = restoreWaves || g_sitMusicOwnedWaves[wave];
     }
 
-    const u8 sceneWaves[] = {
-        g_sitMusicWaveSnapshot.loadedWave1,
-        g_sitMusicWaveSnapshot.loadedWave2,
-    };
-    for (u8 wave : sceneWaves) {
-        if (wave == 0) {
-            continue;
+    if (restoreWaves) {
+        auto* sectionHeap = JAUSectionHeap::getInstance();
+        auto* waveBank = sectionHeap != nullptr
+            ? sectionHeap->getWaveBankTable().getWaveBank(1) : nullptr;
+        if (waveBank == nullptr) {
+            return false;
         }
+        for (u32 wave = 1; wave < g_sitMusicOwnedWaves.size(); ++wave) {
+            if (!g_sitMusicOwnedWaves[wave]) {
+                continue;
+            }
 
-        s32 status = sceneManager->getBgmLoadStatus(wave);
-        if (status == 0) {
-            if (!load_sit_music_wave(sceneManager, wave)) {
-                status = sceneManager->getBgmLoadStatus(wave);
-                if (status == 0) {
-                    if (!g_sitMusicRestoreFailureReported) {
-                        char message[96];
-                        std::snprintf(
-                            message, sizeof(message),
-                            "Could not reload original Sit music wave %02x",
-                            wave);
-                        svc_log->error(mod_ctx, message);
-                        g_sitMusicRestoreFailureReported = true;
-                    }
-                    return false;
-                }
-            } else {
+            const s32 status = sceneManager->getBgmLoadStatus(wave);
+            if (status == 1) {
                 return false;
             }
+            if (status == 2 && !sceneManager->eraseBgmWave(wave)) {
+                return false;
+            }
+            g_sitMusicOwnedWaves[wave] = false;
+            g_sitMusicWaveReleaseScheduled[wave] = false;
+            g_sitMusicWaveReleaseFrames[wave] = 0;
         }
-        if (status == 1) {
-            return false;
-        }
-        if (status != 2) {
-            return false;
+
+        const u8 sceneWaves[] = {
+            g_sitMusicWaveSnapshot.loadedWave1,
+            g_sitMusicWaveSnapshot.loadedWave2,
+        };
+        for (u8 wave : sceneWaves) {
+            if (wave == 0) {
+                continue;
+            }
+
+            s32 status = sceneManager->getBgmLoadStatus(wave);
+            if (status == 0) {
+                if (!load_sit_music_wave(sceneManager, wave)) {
+                    status = sceneManager->getBgmLoadStatus(wave);
+                    if (status == 0) {
+                        if (!g_sitMusicRestoreFailureReported) {
+                            char message[96];
+                            std::snprintf(
+                                message, sizeof(message),
+                                "Could not reload original Sit music wave %02x",
+                                wave);
+                            svc_log->error(mod_ctx, message);
+                            g_sitMusicRestoreFailureReported = true;
+                        }
+                        return false;
+                    }
+                } else {
+                    return false;
+                }
+            }
+            if (status == 1) {
+                return false;
+            }
+            if (status != 2) {
+                return false;
+            }
         }
     }
 
@@ -490,6 +638,11 @@ bool restore_sit_music_scene_waves() {
     } else {
         sequenceManager->mMainBgmMaster.fadeIn(
             Z2Param::BGM_CROSS_FADEIN_TIME);
+    }
+    if (snapshot.streamTrack != static_cast<u32>(-1)) {
+        sequenceManager->bgmStreamPrepare(snapshot.streamTrack);
+        sequenceManager->bgmStreamPlay();
+        sequenceManager->mStreamBgmMaster.move(snapshot.streamMaster, 0);
     }
     restore_sit_music_battle_override(sequenceManager);
     g_sitMusicWaveSnapshot = {};
@@ -516,26 +669,16 @@ void stop_sit_music_track() {
     }
 
     const u32 track = g_sitMusicActiveTrack;
-    if (track != 0 && sequenceManager->mFanfareID == track) {
-        sequenceManager->mFanfareID = static_cast<JAISoundID>(-1);
-    }
-    if (track != 0 && sequenceManager->mFanfareHandle &&
-        sequenceManager->mFanfareHandle->getID() == track)
+    const u32 currentStream = sequenceManager->getStreamBgmID();
+    if (currentStream == g_sitMusicStreamSoundId ||
+        currentStream == g_sitMusicGoronLullabySoundId ||
+        currentStream == g_sitMusicMinuetOfForestSoundId ||
+        currentStream == g_sitMusicNocturneOfShadowSoundId ||
+        currentStream == g_sitMusicForestTempleSoundId)
     {
-        sequenceManager->mFanfareHandle->stop(15);
-        sequenceManager->mFanfareHandle.releaseSound();
-        sequenceManager->mFanfareCount = 0;
-        sequenceManager->mFanfareMute.fadeIn(15);
+        sequenceManager->bgmStreamStop(15);
     }
     if (track != 0) {
-        if (sequenceManager->getMainBgmID() == track) {
-            sequenceManager->mMainBgmHandle->stop(15);
-            sequenceManager->mMainBgmHandle.releaseSound();
-        }
-        if (sequenceManager->getSubBgmID() == track) {
-            sequenceManager->mSubBgmHandle->stop(15);
-            sequenceManager->mSubBgmHandle.releaseSound();
-        }
         if (!g_sitMusicWaveSnapshot.active) {
             sequenceManager->mMainBgmMaster.fadeIn(15);
         }
@@ -561,11 +704,16 @@ void update_sit_music() {
     const int64_t selection = sitMusicSelection();
     if (selection != g_sitMusicLastLoggedSelection) {
         g_sitMusicLastLoggedSelection = selection;
-        svc_log->info(
-            mod_ctx,
-            selection == 0
-                ? "Sit music selector read: File Select"
-                : "Sit music selector unavailable");
+        if (selection >= 0) {
+            const u32 selectedTrack = sit_music_track_from_selection(selection);
+            char message[96];
+            std::snprintf(
+                message, sizeof(message), "Sit music selector read: %s",
+                sit_music_track_name(selectedTrack));
+            svc_log->info(mod_ctx, message);
+        } else {
+            svc_log->info(mod_ctx, "Sit music selector unavailable");
+        }
     }
     if (selection < 0) {
         stop_sit_music_track();
@@ -591,8 +739,8 @@ void update_sit_music() {
         sequenceManager->mBattleSeqCount = 0;
     }
 
-    const u32 track = kSitMusicBgmId;
-    const u32 expectedTrack = track;
+    const u32 track = sit_music_track_from_selection(selection);
+    const u32 soundId = sit_music_stream_sound_id(track);
     if (g_sitMusicWaveSnapshot.active && g_sitMusicWaveTrack != track) {
         stop_sit_music_track();
         restore_sit_music_scene_waves();
@@ -619,7 +767,7 @@ void update_sit_music() {
         return;
     }
     if (g_sitMusicActiveTrack == track &&
-        sit_music_playback_id(sequenceManager, expectedTrack) == expectedTrack)
+        sit_music_playback_id(sequenceManager) == soundId)
     {
         return;
     }
@@ -629,8 +777,8 @@ void update_sit_music() {
             char message[128];
             std::snprintf(message, sizeof(message),
                           "Sit music handle changed after start: expected %08x, got %08x",
-                          expectedTrack,
-                          sit_music_playback_id(sequenceManager, expectedTrack));
+                          soundId,
+                          sit_music_playback_id(sequenceManager));
             svc_log->warn(mod_ctx, message);
             g_sitMusicReportedOverrideTrack = track;
         }

@@ -133,7 +133,7 @@ ModResult build_panel(ModContext*, UiElementHandle panel, void*, ModError*) {
     control.kind = UI_CONTROL_DROPDOWN;
     control.label = "Music while sitting";
     control.help_rml =
-        "Play the File Select song while Link is seated. The area soundtrack resumes when Link "
+        "Play the selected song while Link is seated. The area soundtrack resumes when Link "
         "stands or the Sit action ends.";
     control.binding = UI_BINDING_CONFIG_VAR;
     control.config_var = g_sitMusicTrack;

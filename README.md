@@ -1,4 +1,4 @@
-# Robin's Wheel and Tweaks 3.5.1
+# Robin's Wheel and Tweaks 3.6.0
 
 A Dusklight mod for *The Legend of Zelda: Twilight Princess* with a secondary item wheel, optional movement and combat features, and integration with Twilit Essentials' Modded item page.
 
@@ -46,7 +46,7 @@ The game's Letter menu contains one **Ocarina Song Guide** with all 12 song inpu
 - Dark Link Form uses Dawnlight v5.4.2's normal Dark appearance—not its separate DarkMagic/Magic Armor option—with the native warp-texture transition and cues, flowing aura, and red-eye bloom ([CC0-1.0](https://github.com/BeZide93/dawnlight)). Dawnlight's TE gear-observation hooks track the exact custom equipment models submitted during Link's draw so they can be included in the appearance pass. The mod exports Dawnlight's `dev.bezide.dawnlight.fierce_deity_hud` v1.0 state service so TE Online can observe Dark Link activation; remote-player visibility still needs in-game verification.
 - Shield Surf uses Link's equipped shield, including the Twili Mirror Shield from the
   Twilit Mirror Shield mod, and has an optional R-button speed boost.
-- Sit supports optional healing and File Select music while seated. Goron Tunic enables lava walking.
+- Sit supports optional healing and nine music options while seated: New Wave Bossa Nova, Goron Lullaby, Minuet of Forest, Nocturne of Shadow, Forest Temple, Dragon Roost, OoT, Outset Island, and Ganondorf. Goron Tunic enables lava walking.
 - The Ball and Chain swing-speed option doubles its swing animation speed. Nayru's Love has a configurable 1–60 second cooldown, defaulting to 5 seconds.
 - Twilight Ward lets Magic Armor hits deal damage without interrupting, stunning, or knocking Link back.
 - Rupee Magnet has an adjustable collection radius and can optionally collect clawshot minigame orbs.

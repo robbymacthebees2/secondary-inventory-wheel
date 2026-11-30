@@ -200,12 +200,24 @@ void initialize_sit_music_options() {
         return;
     }
 
-    constexpr char kFileSelectTrackLabel[] = "File Select";
-    std::memcpy(
-        g_sitMusicOptionLabelStorage[0].data(),
-        kFileSelectTrackLabel,
-        sizeof(kFileSelectTrackLabel));
-    g_sitMusicOptionLabels[0] = g_sitMusicOptionLabelStorage[0].data();
+    constexpr char kSitMusicTrackLabels[kSitMusicOptionCount][48] = {
+        "New Wave Bossa Nova",
+        "Goron Lullaby",
+        "Minuet of Forest",
+        "Nocturne of Shadow",
+        "Forest Temple",
+        "Dragon Roost",
+        "OoT",
+        "Outset Island",
+        "Ganondorf",
+    };
+    for (size_t i = 0; i < kSitMusicOptionCount; ++i) {
+        std::memcpy(
+            g_sitMusicOptionLabelStorage[i].data(),
+            kSitMusicTrackLabels[i],
+            sizeof(kSitMusicTrackLabels[i]));
+        g_sitMusicOptionLabels[i] = g_sitMusicOptionLabelStorage[i].data();
+    }
     g_sitMusicOptionsInitialized = true;
 }
 
@@ -221,7 +233,9 @@ int64_t sitMusicSelection() {
         return -1;
     }
     g_sitMusicConfigReadFailureReported = false;
-    if (value != 0) {
+    if (value < 0 ||
+        value >= static_cast<int64_t>(kSitMusicOptionCount))
+    {
         return -1;
     }
     return value;

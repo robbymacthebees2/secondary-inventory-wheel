@@ -1,6 +1,6 @@
-# Robin's Wheel and Tweaks v3.5.7
+# Robin's Wheel and Tweaks v3.6.0
 
-- Fix for hoverboots and shield surf
+- New sit song system
 
 # Robin's Wheel and Tweaks v3.5.6
 
