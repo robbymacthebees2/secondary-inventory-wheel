@@ -1087,6 +1087,8 @@ HookAction prepare_ring_delete(ModContext*, void* args, void*, void*) {
 
 void clear_secondary_wheel(ModContext*, void*, void*, void*) {
     g_duskItemRingOpen = false;
+    g_secondaryExtraButtonsSwapPending = false;
+    g_secondaryExtraButtonsSwapPendingRing = nullptr;
     if (g_deletingSecondaryRing) {
         g_secondaryRing = nullptr;
         g_deletingSecondaryRing = false;

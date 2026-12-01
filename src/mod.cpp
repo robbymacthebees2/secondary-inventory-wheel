@@ -263,6 +263,8 @@ enum class SecondaryIconContext : u8 {
 struct SecondaryAssignmentSaveData {
     std::array<u8, MAX_SELECT_ITEM> active{};
     std::array<u8, MAX_SELECT_ITEM> alternate{};
+    std::array<u8, MAX_SELECT_ITEM> alternateGameItems{};
+    std::array<u8, MAX_SELECT_ITEM> alternateGameMixItems{};
 };
 
 enum class SitActionState : u8 {
@@ -273,6 +275,7 @@ enum class SitActionState : u8 {
 ConfigVarHandle g_wheelOpenDirection = 0;
 ConfigVarHandle g_secondaryWheelBindingEnabled = 0;
 ConfigVarHandle g_useTwilitEssentialsItems = 0;
+ConfigVarHandle g_extraItemSetsEnabled = 0;
 ConfigVarHandle g_hoverPlaneRaiseBinding = 0;
 ConfigVarHandle g_disableVanillaAutoJump = 0;
 ConfigVarHandle g_manualJumpEnabled = 0;
@@ -404,6 +407,9 @@ dMeter2_c* g_secondaryHudOwner = nullptr;
 std::array<u8, MAX_SELECT_ITEM> g_secondaryHudAssignments{};
 std::array<bool, MAX_SELECT_ITEM> g_secondaryHudRefreshPending{};
 bool g_secondaryExtraButtonsSwapHandled = false;
+bool g_secondaryExtraButtonsSwapInput = false;
+bool g_secondaryExtraButtonsSwapPending = false;
+dMenu_Ring_c* g_secondaryExtraButtonsSwapPendingRing = nullptr;
 f32 g_hoverGroundHeight = 0.0f;
 u32 g_hoverLandingFrames = 0;
 u32 g_hoverRippleEmitter = 0;
@@ -473,6 +479,16 @@ std::array<u8, MAX_SELECT_ITEM> g_secondarySelectedItems = [] {
     return items;
 }();
 std::array<u8, MAX_SELECT_ITEM> g_secondaryAlternateSelectedItems = [] {
+    std::array<u8, MAX_SELECT_ITEM> items{};
+    items.fill(dItemNo_NONE_e);
+    return items;
+}();
+std::array<u8, MAX_SELECT_ITEM> g_extraItemSetAlternateItems = [] {
+    std::array<u8, MAX_SELECT_ITEM> items{};
+    items.fill(dItemNo_NONE_e);
+    return items;
+}();
+std::array<u8, MAX_SELECT_ITEM> g_extraItemSetAlternateMixItems = [] {
     std::array<u8, MAX_SELECT_ITEM> items{};
     items.fill(dItemNo_NONE_e);
     return items;
@@ -597,6 +613,15 @@ namespace {
 #include "features/iron_ball.cpp"
 #include "features/manual_jump.cpp"
 
+#define ADD_PRE_WITH_OPTIONS(HookType, callback, options)                                          \
+    do {                                                                                           \
+        const ModResult hookResult = mods::hook::add_pre<HookType>(callback, options);              \
+        if (hookResult != MOD_OK) {                                                                \
+            svc_log->error(mod_ctx, "failed to install hook " #HookType);                          \
+            return hookResult;                                                                     \
+        }                                                                                          \
+    } while (false)
+
 #define ADD_POST_WITH_OPTIONS(HookType, callback, options)                                         \
     do {                                                                                           \
         const ModResult hookResult = mods::hook::add_post<HookType>(callback, options);             \
@@ -609,6 +634,8 @@ namespace {
 ModResult install_hooks() {
     HookOptions ocarinaInputHookOptions = HOOK_OPTIONS_INIT;
     ocarinaInputHookOptions.priority = std::numeric_limits<s32>::max();
+    HookOptions extraItemSetHookOptions = HOOK_OPTIONS_INIT;
+    extraItemSetHookOptions.priority = std::numeric_limits<s32>::max();
 
     ADD_PRE(OpenExplain, suppress_secondary_explain);
     ADD_POST(SetNameString, name_secondary_item);
@@ -625,6 +652,9 @@ ModResult install_hooks() {
     ADD_POST(SetWaterY, treat_water_as_surface_with_hover_boots);
     ADD_POST(SetRoomInfo, maintain_lava_ground);
     ADD_POST(SetRoomInfo, maintain_hover_water_surface);
+    ADD_POST_WITH_OPTIONS(
+        SetStickData, suppress_z_item_input_while_right_trigger_held, &extraItemSetHookOptions);
+    ADD_PRE(ExtraButtonsItemAction, suppress_z_item_action_while_right_trigger_held);
     ADD_PRE(AutoGroundHit, preserve_hover_plane_raise_takeoff);
     ADD_POST(AutoGroundHit, maintain_hover_height);
     ADD_PRE(PlayerExecute, dawnlight::before_dark_link_player_execute);
@@ -665,6 +695,8 @@ ModResult install_hooks() {
         SetStickDataOcarina, suppress_ocarina_input_after_stick_data, &ocarinaInputHookOptions);
     ADD_POST_WITH_OPTIONS(
         CpadRead, activate_pending_ocarina_before_player_input, &ocarinaInputHookOptions);
+    ADD_POST_WITH_OPTIONS(
+        CpadRead, capture_extra_item_set_input, &extraItemSetHookOptions);
     ADD_POST_WITH_OPTIONS(CpadRead, handle_ocarina_input, &ocarinaInputHookOptions);
     ADD_POST(CpadRead, sample_manual_jump_input);
     ADD_POST(PlayerExecute, activate_pending_ocarina_after_player_execute);
@@ -703,8 +735,17 @@ ModResult install_hooks() {
     ADD_POST(RingCreate, finish_secondary_wheel);
     ADD_PRE(RingDelete, prepare_ring_delete);
     ADD_POST(RingDelete, clear_secondary_wheel);
-    ADD_PRE(KeyWait, swap_secondary_assignments_on_key_wait);
+    ADD_PRE_WITH_OPTIONS(
+        KeyWait, swap_secondary_assignments_on_key_wait, &extraItemSetHookOptions);
+    ADD_PRE_WITH_OPTIONS(
+        ExtraButtonsRingSwap,
+        swap_secondary_assignments_on_ring_wait_pre,
+        &extraItemSetHookOptions);
     ADD_POST(ExtraButtonsRingSwap, swap_secondary_assignments_on_ring_wait);
+    ADD_PRE(
+        ExtraButtonsSetSelectItemForce,
+        refresh_extra_item_set_ring_indices);
+    ADD_PRE(ExtraButtonsMidnaTalk, suppress_midna_talk_during_extra_item_swap);
     ADD_PRE(UpTrigger, suppress_up_trigger_during_elegy_menu);
     ADD_PRE(DownTrigger, remap_down_trigger);
     ADD_PRE(LeftTrigger, remap_left_trigger);
@@ -879,6 +920,16 @@ MOD_EXPORT ModResult mod_initialize(ModError* error) {
     result = svc_config->register_var(mod_ctx, &config, &g_useTwilitEssentialsItems);
     if (result != MOD_OK) {
         svc_log->error(mod_ctx, "failed to register Twilit Essentials item-page setting");
+        return result;
+    }
+
+    config = CONFIG_VAR_DESC_INIT;
+    config.name = "extraItemSets";
+    config.type = CONFIG_VAR_BOOL;
+    config.default_bool = true;
+    result = svc_config->register_var(mod_ctx, &config, &g_extraItemSetsEnabled);
+    if (result != MOD_OK) {
+        svc_log->error(mod_ctx, "failed to register extra item sets setting");
         return result;
     }
 
@@ -1167,9 +1218,6 @@ MOD_EXPORT ModResult mod_initialize(ModError* error) {
 MOD_EXPORT ModResult mod_update(ModError*) {
     update_twilit_essentials_items();
     update_twilit_quick_access_items();
-    if (mDoCPd_c::getTrigZ(PAD_1) == 0) {
-        g_secondaryExtraButtonsSwapHandled = false;
-    }
     if (mDoCPd_c::getTrigX(PAD_1) == 0 && mDoCPd_c::getTrigY(PAD_1) == 0) {
         g_secondaryItemInputHandled = false;
     }

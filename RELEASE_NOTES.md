@@ -1,3 +1,7 @@
+# Robin's Wheel and Tweaks v3.8.0
+
+Extra buttons integrated into mod for compatability sake. Special thanks to Olivia!! for the Extra Buttons mod as well as allowing others to use their mod.
+
 # Robin's Wheel and Tweaks v3.7.0
 
 Bunny hood added + TE item sync update + various fixes

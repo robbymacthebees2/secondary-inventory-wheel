@@ -53,15 +53,17 @@ The game's Letter menu contains one **Ocarina Song Guide** with all 12 song inpu
 - Spinner options can disable surface bouncing and keep the powered-up attack hitbox active while riding.
 - Manual Jump can be enabled for grounded human or wolf Link, with configurable R/L1 (LB)/R3/L3 input and a 100–500% jump-height setting. Manual jumps from the Hover Boots plane raise it to the jump peak; the existing dedicated raise-plane binding uses the same jump initializer. Disable Auto Jump prevents automatic ledge jumps while preserving normal falling, ledge grabs, scripted jumps, and the Sacred Grove wolf puzzle.
 
-## Extra Buttons and extra item slots
+## Extra item sets
 
-The Twilit Essentials Items integration works alongside Extra Buttons and its additional item slots. With the legacy wheel, R+Z swaps the secondary X/Y assignments together with Extra Buttons' native item sets. Both sets are saved with the game save, and older single-set data remains compatible. In Twilit Essentials mode, Extra Buttons' additional slots remain available, but its swap does not change Twilit Essentials X/Y assignments because the Items service does not expose alternate assignment sets. The shortcut is also prevented from activating an item assigned to Twilit Essentials' Z button.
+The R+Z extra-item-set swap is integrated into this mod and swaps all four native item and mix-item assignments together with the legacy secondary-wheel X/Y assignments. The setting is enabled by default; disable the standalone [Extra Item Sets](https://github.com/Abzol/extra-item-sets) mod to avoid duplicate swap hooks. The alternate assignments are stored with this mod's save data, and existing secondary-wheel assignment data remains compatible. The standalone mod's alternate-set save data is scoped to that mod and is not imported; configure the alternate set again after switching.
+
+Twilit Essentials' Items API v1.2 exposes the current button for a registered item, but not alternate assignment sets. Modded-page assignments therefore remain on their assigned X/Y/Z buttons when switching sets; all registered items continue to work, but the service does not currently allow this mod to swap those assignments. With the integrated swap enabled, R+Z is reserved and will not activate an item assigned to Twilit Essentials' Z button.
 
 The Items service v1.2 has no selection/hover callback or non-assignable-item option. Ice Arrow therefore remains assignable on the Modded page, and its bow-and-arrow combo prompt is available only in the legacy wheel.
 
 ## Credits and thanks
 
-Thanks to F1mmel for the Twilit Essentials Items service, Bez for the Dark Link visual effects and Manual Jump, and Robin for the custom Giant's Mask and Bunny Hood models and textures.
+Thanks to F1mmel for the Twilit Essentials Items service, Bez for the Dark Link visual effects and Manual Jump, Robin for the custom Giant's Mask and Bunny Hood models and textures, and Olivia Mossberg for the Extra Item Sets implementation adapted here under the MIT License (see `res/THIRD_PARTY_NOTICES.txt`).
 
 ## Bundled icon credits
 

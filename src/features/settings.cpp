@@ -43,9 +43,25 @@ ModResult build_panel(ModContext*, UiElementHandle panel, void*, ModError*) {
         "service is unavailable or registration fails, the legacy wheel remains active. The mod "
         "retries if its optional service import resolves after startup. Changing this setting "
         "switches between the Modded page and legacy wheel immediately. Twilit Essentials "
-        "assignments do not switch with Extra Buttons' alternate X/Y item sets.";
+        "assignments stay on their X/Y/Z buttons when the integrated native and legacy sets "
+        "switch because the Items API has no alternate-set assignment controls.";
     control.binding = UI_BINDING_CONFIG_VAR;
     control.config_var = g_useTwilitEssentialsItems;
+    result = svc_ui->pane_add_control(mod_ctx, panel, &control, nullptr);
+    if (result != MOD_OK) {
+        return result;
+    }
+
+    control = UI_CONTROL_DESC_INIT;
+    control.kind = UI_CONTROL_TOGGLE;
+    control.label = "Enable R+Z extra item sets";
+    control.help_rml =
+        "Swap the four vanilla item and mix-item slots alongside the legacy secondary-wheel "
+        "assignments. Twilit Essentials Modded-page assignments stay on their current buttons "
+        "because the Items API does not expose alternate assignment sets. Disable the separate "
+        "Extra Item Sets mod when using this integrated version.";
+    control.binding = UI_BINDING_CONFIG_VAR;
+    control.config_var = g_extraItemSetsEnabled;
     result = svc_ui->pane_add_control(mod_ctx, panel, &control, nullptr);
     if (result != MOD_OK) {
         return result;

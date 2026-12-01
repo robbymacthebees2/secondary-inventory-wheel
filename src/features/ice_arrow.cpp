@@ -600,6 +600,7 @@ DEFINE_HOOK(&daAlink_c::checkWaterPolygonUnder, CheckWaterPolygonUnder);
 DEFINE_HOOK(&daAlink_c::checkPolyDamage, CheckPolyDamage);
 DEFINE_HOOK(&daAlink_c::setHeavyBoots, SetHeavyBoots);
 DEFINE_HOOK(&daAlink_c::checkNormalAction, CheckNormalAction);
+DEFINE_HOOK(&daAlink_c::checkItemAction, ExtraButtonsItemAction);
 DEFINE_HOOK_SYMBOL(
     "cBgS::GetTriPla", bool(const cBgS*, const cBgS_PolyInfo*, cM3dGPla*),
     ShieldSurfGetTriPla);
@@ -608,10 +609,12 @@ DEFINE_HOOK(&daAlink_c::voiceStart, HawkGrassVoiceStart);
 DEFINE_HOOK(&dMenu_Ring_c::_move, RingMove);
 DEFINE_HOOK(&dMenu_Ring_c::_draw, RingDraw);
 DEFINE_HOOK(&dMenu_Ring_c::stick_wait_proc, ExtraButtonsRingSwap);
+DEFINE_HOOK(&dMenu_Ring_c::setSelectItemForce, ExtraButtonsSetSelectItemForce);
 DEFINE_HOOK(&dMenu_Ring_c::isOpen, RingIsOpen);
 DEFINE_HOOK(&dMenu_Ring_c::isMoveEnd, RingIsMoveEnd);
 DEFINE_HOOK(&dMenu_Ring_c::isClose, RingIsClose);
 DEFINE_HOOK(&dMw_c::key_wait_proc, KeyWait);
+DEFINE_HOOK(&daAlink_c::midnaTalkTrigger, ExtraButtonsMidnaTalk);
 DEFINE_HOOK(&dMw_c::dMw_ring_create, RingCreate);
 DEFINE_HOOK(&dMw_c::dMw_ring_delete, RingDelete);
 DEFINE_HOOK(&dMw_UP_TRIGGER, UpTrigger);

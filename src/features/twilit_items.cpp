@@ -86,13 +86,21 @@ uint32_t use_twilit_item(void* userData) {
         return 0;
     }
 
-    if (button == 2 && mDoCPd_c::getHoldR(PAD_1) != 0 &&
-        mDoCPd_c::getTrigZ(PAD_1) != 0)
-    {
+    auto* alink = static_cast<daAlink_c*>(dComIfGp_getLinkPlayer());
+    if (alink == nullptr) {
+        return 0;
+    }
+
+    const u8 itemButton = button == 0 ? daAlink_c::BTN_X :
+                          button == 1 ? daAlink_c::BTN_Y :
+                                        daAlink_c::BTN_Z;
+    alink->mItemTrigger &= static_cast<u8>(~itemButton);
+    alink->mItemButton &= static_cast<u8>(~itemButton);
+
+    if (button == 2 && right_trigger_held(mDoCPd_c::getCpadInfo(PAD_1))) {
         return 1;
     }
 
-    auto* alink = static_cast<daAlink_c*>(dComIfGp_getLinkPlayer());
     return use_secondary_item(alink, entry->itemId, button) ? 1u : 0u;
 }
 

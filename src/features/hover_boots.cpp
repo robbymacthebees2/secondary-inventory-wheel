@@ -222,6 +222,8 @@ void reset_secondary_items_for_save_change() {
 void clear_secondary_items_for_new_save(ModContext*, uint32_t, void*) {
     g_secondarySelectedItems.fill(dItemNo_NONE_e);
     g_secondaryAlternateSelectedItems.fill(dItemNo_NONE_e);
+    g_extraItemSetAlternateItems.fill(dItemNo_NONE_e);
+    g_extraItemSetAlternateMixItems.fill(dItemNo_NONE_e);
     reset_secondary_items_for_save_change();
 }
 
@@ -229,14 +231,22 @@ void restore_secondary_items_for_save(ModContext* ctx, uint32_t, void*) {
     SecondaryAssignmentSaveData assignments{};
     assignments.active.fill(dItemNo_NONE_e);
     assignments.alternate.fill(dItemNo_NONE_e);
+    assignments.alternateGameItems.fill(dItemNo_NONE_e);
+    assignments.alternateGameMixItems.fill(dItemNo_NONE_e);
     size_t size = sizeof(assignments);
     const ModResult result = svc_save->get_blob(
         ctx, kSecondaryAssignmentsBlobName, &assignments, &size);
     if (result == MOD_OK) {
-        if (size != assignments.active.size() && size != sizeof(assignments)) {
+        constexpr size_t legacyAssignmentDataSize =
+            sizeof(assignments.active) + sizeof(assignments.alternate);
+        if (size != sizeof(assignments.active) &&
+            size != legacyAssignmentDataSize && size != sizeof(assignments))
+        {
             svc_log->warn(ctx, "discarded invalid saved secondary item assignments");
             assignments.active.fill(dItemNo_NONE_e);
             assignments.alternate.fill(dItemNo_NONE_e);
+            assignments.alternateGameItems.fill(dItemNo_NONE_e);
+            assignments.alternateGameMixItems.fill(dItemNo_NONE_e);
         } else {
             for (u8& slotId : assignments.active) {
                 if (!isValidSecondaryAssignment(slotId)) {
@@ -244,13 +254,17 @@ void restore_secondary_items_for_save(ModContext* ctx, uint32_t, void*) {
                     slotId = dItemNo_NONE_e;
                 }
             }
-            if (size == sizeof(assignments)) {
+            if (size >= legacyAssignmentDataSize) {
                 for (u8& slotId : assignments.alternate) {
                     if (!isValidSecondaryAssignment(slotId)) {
                         svc_log->warn(ctx, "discarded invalid saved alternate item assignment");
                         slotId = dItemNo_NONE_e;
                     }
                 }
+            }
+            if (size != sizeof(assignments)) {
+                assignments.alternateGameItems.fill(dItemNo_NONE_e);
+                assignments.alternateGameMixItems.fill(dItemNo_NONE_e);
             }
         }
     } else if (result != MOD_UNAVAILABLE) {
@@ -259,6 +273,8 @@ void restore_secondary_items_for_save(ModContext* ctx, uint32_t, void*) {
 
     g_secondarySelectedItems = assignments.active;
     g_secondaryAlternateSelectedItems = assignments.alternate;
+    g_extraItemSetAlternateItems = assignments.alternateGameItems;
+    g_extraItemSetAlternateMixItems = assignments.alternateGameMixItems;
     reset_secondary_items_for_save_change();
 }
 
