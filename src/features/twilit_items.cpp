@@ -30,6 +30,10 @@ TwilitItemEntry g_twilitItems[] = {
      "Toggle Nayru's Love.", kNayruLoveIconResource, 0xFFu, 0, false},
     {kGiantMaskItem, "robin.giants_mask", "Giant's Mask",
      "Toggle Giant's Mask.", kGiantMaskIconResource, 0xFFu, 0, false},
+    {kBunnyHoodItem, "robin.bunny_hood", "Bunny Hood",
+     "Double movement speed and walk/run animations; other animations keep normal timing.",
+     kBunnyHoodIconResource,
+     0xFFu, 0, false},
     {kOcarinaItemId, "robin.ocarina", "Ocarina",
      "Play test notes with A and the D-pad; press B to exit.", nullptr,
      kOcarinaDisplayItem, 0, false},
@@ -133,7 +137,7 @@ bool register_twilit_essentials_items() {
 
     g_twilitItemsActive = true;
     g_twilitItemsRegistrationPending = false;
-    svc_log->info(mod_ctx, "registered all 13 items with the Twilit Essentials item page");
+    svc_log->info(mod_ctx, "registered all 14 items with the Twilit Essentials item page");
     return true;
 }
 

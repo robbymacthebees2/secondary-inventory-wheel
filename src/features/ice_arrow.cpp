@@ -534,7 +534,7 @@ void clear_ice_arrow_water_platforms_after_scene_change(
     do {                                                                                           \
         const ModResult hookResult = mods::hook::add_pre<HookType>(callback);                      \
         if (hookResult != MOD_OK) {                                                                \
-            svc_log->error(mod_ctx, "failed to install secondary wheel hook");                   \
+            svc_log->error(mod_ctx, "failed to install hook " #HookType);                         \
             return hookResult;                                                                     \
         }                                                                                          \
     } while (false)
@@ -543,7 +543,7 @@ void clear_ice_arrow_water_platforms_after_scene_change(
     do {                                                                                           \
         const ModResult hookResult = mods::hook::add_post<HookType>(callback);                     \
         if (hookResult != MOD_OK) {                                                                \
-            svc_log->error(mod_ctx, "failed to install secondary wheel hook");                   \
+            svc_log->error(mod_ctx, "failed to install hook " #HookType);                         \
             return hookResult;                                                                     \
         }                                                                                          \
     } while (false)
@@ -650,6 +650,7 @@ DEFINE_HOOK(&J3DShapeDraw::draw, ShapeDraw);
 DEFINE_HOOK(&daAlink_c::damageMagnification, DamageMagnification);
 DEFINE_HOOK(&daAlink_c::setSwordAtParam, SwordAtParam);
 DEFINE_HOOK(&daAlink_c::setCylAtParam, CylinderAtParam);
+DEFINE_HOOK(&daAlink_c::initCutTurnAt, InitCutTurnAt);
 DEFINE_HOOK(static_cast<void (dScnKy_env_light_c::*)(J3DModelData*, dKy_tevstr_c*)>(
                 &dScnKy_env_light_c::setLightTevColorType_MAJI),
             LightTevColorTypeMaji);

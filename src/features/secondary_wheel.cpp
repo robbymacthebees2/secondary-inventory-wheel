@@ -1252,6 +1252,8 @@ const char* secondary_custom_icon_resource(SecondaryIconContext context) {
         return kNayruLoveIconResource;
     case SecondaryIconContext::GiantMask:
         return kGiantMaskIconResource;
+    case SecondaryIconContext::BunnyHood:
+        return kBunnyHoodIconResource;
     default:
         return nullptr;
     }

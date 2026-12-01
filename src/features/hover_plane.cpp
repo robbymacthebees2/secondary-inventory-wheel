@@ -443,6 +443,12 @@ bool use_secondary_item(daAlink_c* alink, u8 itemId, int button) {
             mod_ctx, g_giantMaskActive ? "Giant's Mask equipped" :
                                          "Giant's Mask removed");
         return true;
+    case kBunnyHoodItem:
+        g_bunnyHoodActive = !g_bunnyHoodActive;
+        svc_log->info(
+            mod_ctx, g_bunnyHoodActive ? "Bunny Hood activated" :
+                                         "Bunny Hood deactivated");
+        return true;
     case kOcarinaItemId:
         return begin_secondary_ocarina_use(alink, static_cast<u8>(button));
     default:

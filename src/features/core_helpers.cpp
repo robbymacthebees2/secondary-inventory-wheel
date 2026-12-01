@@ -321,7 +321,8 @@ u8 secondaryDisplayItemForId(u8 itemId) {
         return dItemNo_WOOD_STICK_e;
     }
     if (itemId == kDarkLinkItem || itemId == kIceArrowItem ||
-        itemId == kLensOfTruthItem || itemId == kTruthMaskItem)
+        itemId == kLensOfTruthItem || itemId == kTruthMaskItem ||
+        itemId == kBunnyHoodItem)
     {
         return dItemNo_WOOD_STICK_e;
     }
@@ -383,6 +384,12 @@ SecondaryIconContext secondaryIconContextForSlot(u8 slotId) {
         g_secondarySlots[slotId - kSecondarySlotBase] == kTruthMaskItem)
     {
         return SecondaryIconContext::TruthMask;
+    }
+    if (slotId >= kSecondarySlotBase &&
+        slotId < kSecondarySlotBase + MAX_ITEM_SLOTS &&
+        g_secondarySlots[slotId - kSecondarySlotBase] == kBunnyHoodItem)
+    {
+        return SecondaryIconContext::BunnyHood;
     }
     if (slotId >= kSecondarySlotBase &&
         slotId < kSecondarySlotBase + MAX_ITEM_SLOTS)
@@ -569,6 +576,9 @@ const char* secondaryItemNameForSlot(u8 slotId) {
         }
         if (item == kGiantMaskItem) {
             return "Giant's Mask";
+        }
+        if (item == kBunnyHoodItem) {
+            return "Bunny Hood";
         }
     }
 

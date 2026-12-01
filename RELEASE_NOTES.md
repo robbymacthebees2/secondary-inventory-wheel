@@ -1,6 +1,11 @@
+# Robin's Wheel and Tweaks v3.7.0
+
+Bunny hood added + TE item sync update + various fixes
+
 # Robin's Wheel and Tweaks v3.6.2
 
 New sit songs and fixed new wave
+- Changed the Dark Link state service to the mod's own key so it no longer claims Dawnlight's service identifier.
 
 # Robin's Wheel and Tweaks v3.6.0
 
@@ -33,7 +38,7 @@ New sit songs and fixed new wave
 
 - Fixed Ocarina Songs Collection placement: Songs I is in the last shield position, while Songs II and III use the penultimate and last sword positions.
 - Replaced the Dark Link visuals and transformation with Dawnlight v5.4.2's normal Dark appearance, aura, red eye bloom, and transition effects.
-- Exported Dawnlight's `dev.bezide.dawnlight.fierce_deity_hud` v1.0 state service for Twilit Essentials Online to query Dark Link activation.
+- Originally exported Dark Link state under Dawnlight's `dev.bezide.dawnlight.fierce_deity_hud` service ID; v3.6.2 now uses the mod-owned key documented above.
 
 # Robin's Wheel and Tweaks v3.0.0
 

@@ -130,10 +130,7 @@ void update_giant_mask_resource() {
 }
 
 void update_giant_mask() {
-    auto* player = static_cast<daAlink_c*>(dComIfGp_getLinkPlayer());
-    if (g_hoverBootsEquipped ||
-        (player != nullptr && player->checkWolf()))
-    {
+    if (g_hoverBootsEquipped) {
         g_giantMaskActive = false;
     }
     if (g_giantMaskActive) {
@@ -179,14 +176,6 @@ void draw_giant_mask_on_player(ModContext*, void* args, void*, void*) {
     g_env_light.settingTevStruct(0, &player->current.pos, &tevStr);
     g_env_light.setLightTevColorType_MAJI(g_giantMaskModel, &tevStr);
     mDoExt_modelUpdateDL(g_giantMaskModel);
-}
-
-void deactivate_giant_mask_after_scene_change(
-    ModContext*, void*, void* retval, void*)
-{
-    if (retval != nullptr && *static_cast<int*>(retval) != 0) {
-        g_giantMaskActive = false;
-    }
 }
 
 void shutdown_giant_mask() {

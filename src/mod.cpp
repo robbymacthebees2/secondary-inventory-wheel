@@ -25,6 +25,7 @@
 #include "JSystem/J3DGraphBase/J3DShapeDraw.h"
 #include "JSystem/J3DGraphBase/J3DSys.h"
 #include "JSystem/J3DGraphBase/J3DTexture.h"
+#include "JSystem/J3DGraphAnimator/J3DJoint.h"
 #include "JSystem/J3DGraphAnimator/J3DModel.h"
 #include "JSystem/J3DGraphLoader/J3DModelLoader.h"
 #include "JSystem/J2DGraph/J2DGrafContext.h"
@@ -152,6 +153,7 @@ constexpr u8 kTruthMaskItem = 0xF5;
 constexpr u8 kDinFireItem = 0xF1;
 constexpr u8 kNayruLoveItem = 0xF2;
 constexpr u8 kGiantMaskItem = 0xF3;
+constexpr u8 kBunnyHoodItem = 0xEE;
 constexpr u8 kSecondarySlotBase = 0x80;
 constexpr u8 kSecondaryWheelSlotCount = MAX_ITEM_SLOTS + 4;
 constexpr u16 kFireDamagePulseInterval = 30;
@@ -175,6 +177,7 @@ constexpr char kSitIconResource[] = "sit.bti";
 constexpr char kDinFireIconResource[] = "din_fire.bti";
 constexpr char kNayruLoveIconResource[] = "nayru_love.bti";
 constexpr char kGiantMaskIconResource[] = "giant_mask.bti";
+constexpr char kBunnyHoodIconResource[] = "bunny_hood.bti";
 constexpr char kHawkGrassIconResource[] = "hawk_grass.bti";
 constexpr char kShieldSurfIconResource[] = "shield_surf.bti";
 constexpr char kGoronTunicIconResource[] = "goron_tunic.bti";
@@ -254,6 +257,7 @@ enum class SecondaryIconContext : u8 {
     DinFire,
     NayruLove,
     GiantMask,
+    BunnyHood,
 };
 
 struct SecondaryAssignmentSaveData {
@@ -460,6 +464,7 @@ std::array<u8, MAX_ITEM_SLOTS> g_secondarySlots = [] {
     slots[6] = kDinFireItem;
     slots[7] = kNayruLoveItem;
     slots[8] = kGiantMaskItem;
+    slots[9] = kBunnyHoodItem;
     return slots;
 }();
 std::array<u8, MAX_SELECT_ITEM> g_secondarySelectedItems = [] {
@@ -568,7 +573,9 @@ static constexpr FierceDeityHudService g_fierceService{
     SERVICE_HEADER(FierceDeityHudService, 1, 0),
     fierce_get_state,
 };
-EXPORT_SERVICE_AS(g_fierceService, "dev.bezide.dawnlight.fierce_deity_hud");
+EXPORT_SERVICE_AS(
+    g_fierceService,
+    "dev.twilitrealm.secondary_inventory_wheel.dark_link_state");
 
 namespace {
 
@@ -578,6 +585,7 @@ namespace {
 #include "features/fire_sphere.cpp"
 #include "features/nayru_love.cpp"
 #include "features/giant_mask.cpp"
+#include "features/bunny_hood.cpp"
 #include "features/hover_plane.cpp"
 #include "features/settings.cpp"
 #include "features/ice_arrow.cpp"
@@ -593,7 +601,7 @@ namespace {
     do {                                                                                           \
         const ModResult hookResult = mods::hook::add_post<HookType>(callback, options);             \
         if (hookResult != MOD_OK) {                                                                \
-            svc_log->error(mod_ctx, "failed to install secondary wheel hook");                   \
+            svc_log->error(mod_ctx, "failed to install hook " #HookType);                         \
             return hookResult;                                                                     \
         }                                                                                          \
     } while (false)
@@ -624,6 +632,7 @@ ModResult install_hooks() {
     ADD_POST(PlayerExecute, finish_hover_plane_raise_ground_check);
     ADD_POST(PlayerExecute, disable_hover_boots_for_wolf);
     ADD_POST(PlayerExecute, dawnlight::after_dark_link_player_execute);
+    ADD_POST(PlayerExecute, update_bunny_hood_ear_physics_after_player_execute);
     ADD_PRE(GetGroundAngle, flatten_hover_water_ground_angle);
     ADD_PRE(GetSlidePolygon, suppress_submerged_water_slide_polygon);
     ADD_PRE(CheckSlope, suppress_submerged_water_slope);
@@ -714,12 +723,12 @@ ModResult install_hooks() {
     ADD_POST(PlayerExecute, process_shield_surf_transition);
     ADD_POST(PlayerDraw, draw_truth_mask_on_player);
     ADD_POST(PlayerDraw, draw_giant_mask_on_player);
+    ADD_POST(PlayerDraw, draw_bunny_hood_on_player);
     ADD_POST(CheckSceneChange, disable_hover_boots_after_scene_change);
     ADD_POST(CheckSceneChange, clear_shield_surf_mirror_observation_after_scene_change);
     ADD_POST(CheckSceneChange, clear_ice_arrow_water_platforms_after_scene_change);
     ADD_POST(CheckSceneChange, fire_sphere::clear_after_scene_change);
     ADD_POST(CheckSceneChange, nayru_love::clear_after_scene_change);
-    ADD_POST(CheckSceneChange, deactivate_giant_mask_after_scene_change);
     ADD_POST(CheckSceneChange, cancel_ocarina_after_scene_change);
     ADD_PRE(
         nayru_love::NayruLoveDamageAction,
@@ -766,6 +775,12 @@ ModResult install_hooks() {
     ADD_PRE(CheckSceneChange, suppress_submerged_water_exit);
     ADD_POST(ModelCalc, reapply_tunic_override_after_model_calc);
     ADD_POST(GiantMaskSetMatrix, apply_giant_mask_player_scale);
+    ADD_PRE(BunnyHoodAllAnimePlay, scale_bunny_hood_animation_rates);
+    ADD_POST(BunnyHoodAllAnimePlay, restore_bunny_hood_animation_rates);
+    ADD_PRE(BunnyHoodFrameCtrlCheckPass, scale_bunny_hood_frame_pass_rate);
+    ADD_POST(BunnyHoodFrameCtrlCheckPass, restore_bunny_hood_frame_pass_rate);
+    ADD_PRE(BunnyHoodSetNormalSpeedF, scale_bunny_hood_movement_speed);
+    ADD_POST(BunnyHoodSetNormalSpeedF, restore_bunny_hood_movement_speed);
     ADD_PRE(ModelCalc, offset_sit_model_forward_before_calc);
     ADD_POST(LightTevColorTypeMaji, reapply_tunic_override_after_lighting);
     ADD_POST(SettingTevStruct, apply_ice_arrow_shader_after_tev_setup);
@@ -773,6 +788,7 @@ ModResult install_hooks() {
     ADD_POST(DamageMagnification, dawnlight::double_dark_link_incoming_damage);
     ADD_PRE(SwordAtParam, dawnlight::apply_outgoing_sword_damage_modifiers);
     ADD_PRE(CylinderAtParam, dawnlight::apply_outgoing_cylinder_sword_damage_modifiers);
+    ADD_PRE(InitCutTurnAt, dawnlight::apply_outgoing_cut_turn_damage_modifiers);
     ADD_POST(ModelCalc, update_hover_magic_after_model_calc);
     ADD_POST(SetWaterDropColor, tint_goron_tunic);
     ADD_POST(ItemExecute, collect_nearby_rupees);
@@ -1184,6 +1200,7 @@ MOD_EXPORT ModResult mod_update(ModError*) {
     update_spawned_hawk_cleanup();
     update_lens_of_truth_poes();
     update_truth_mask_resource();
+    update_bunny_hood_resource();
     fire_sphere::update(nullptr, nullptr, nullptr, nullptr);
     nayru_love::update(nullptr, nullptr, nullptr, nullptr);
     update_giant_mask();
@@ -1200,6 +1217,7 @@ MOD_EXPORT ModResult mod_shutdown(ModError*) {
     fire_sphere::stop_effect();
     nayru_love::cancel();
     shutdown_giant_mask();
+    shutdown_bunny_hood();
     dawnlight::shutdown_dark_veil();
     dawnlight::shutdown_eye_bloom();
     dawnlight::shutdown_fierce_deity();

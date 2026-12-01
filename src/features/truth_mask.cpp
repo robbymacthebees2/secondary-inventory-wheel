@@ -234,10 +234,6 @@ void restore_masked_player_after_enemy_execute(
 }
 
 void update_truth_mask_resource() {
-    auto* player = daAlink_getAlinkActorClass();
-    if (player != nullptr && player->checkWolf()) {
-        g_truthMaskActive = false;
-    }
     if (!g_truthMaskActive || g_truthMaskModel != nullptr ||
         g_truthMaskLoadFailed)
     {

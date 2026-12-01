@@ -305,4 +305,13 @@ HookAction apply_outgoing_cylinder_sword_damage_modifiers(
     return HOOK_CONTINUE;
 }
 
+HookAction apply_outgoing_cut_turn_damage_modifiers(
+    ModContext*, void* args, void*, void*)
+{
+    auto* alink = mods::arg<daAlink_c*>(args, 0);
+    mods::arg_ref<int>(args, 2) =
+        apply_outgoing_damage_modifiers(alink, mods::arg<int>(args, 2));
+    return HOOK_CONTINUE;
+}
+
 }  // namespace dawnlight

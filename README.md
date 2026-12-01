@@ -1,16 +1,14 @@
-# Robin's Wheel and Tweaks 3.6.0
+# Robin's Wheel and Tweaks 3.7.0
 
 A Dusklight mod for *The Legend of Zelda: Twilight Princess* with a secondary item wheel, optional movement and combat features, and integration with Twilit Essentials' Modded item page.
 
-MAKE SURE TO DISABLE DAWNLIGHT IF YOU WANT TO USE MY MOD
-
 ## Twilit Essentials item page
 
-Version 3.5.1 registers 13 mod items through the Twilit Essentials Items service (service major 1, minor 1): Hawk Grass, Hover Boots, Dark Link Form, Ice Arrow, Lens of Truth, Stone Mask, Din's Fire, Nayru's Love, Giant's Mask, Ocarina, Shield Surf, Sit, and Goron Tunic. Assign items to X, Y, or Z from the Modded page in the vanilla item wheel or Advanced UI.
+This mod registers 14 items through the Twilit Essentials Items service (service major 1, minor 2): Hawk Grass, Hover Boots, Dark Link Form, Ice Arrow, Lens of Truth, Stone Mask, Din's Fire, Nayru's Love, Giant's Mask, Bunny Hood, Ocarina, Shield Surf, Sit, and Goron Tunic. Assign items to X, Y, or Z from the Modded page in the vanilla item wheel or Advanced UI.
 
-This requires a Twilit Essentials release that exports `com.dusklight.twilit_essentials.items` with the compatible v1.1 API. Twilit Essentials 3.1.3 does not include that service, so the Modded page will not appear until the provider update is installed and Dusklight is restarted. The legacy secondary wheel remains available as a fallback when enabled in the mod settings. Existing legacy-wheel assignments are not transferred to the Modded page.
+This requires a Twilit Essentials release that exports `com.dusklight.twilit_essentials.items` with the compatible v1.2 API. Twilit Essentials 3.1.3 does not include that service, so the Modded page will not appear until the provider update is installed and Dusklight is restarted. The legacy secondary wheel remains available as a fallback when enabled in the mod settings. Existing legacy-wheel assignments are not transferred to the Modded page.
 
-When the Twilit Essentials Quick Access service v1.2 is available, all 13 mod items are also registered on its shared Mods page. Quick Access supports 16 registered items total across mods; if it rejects a registration, this mod removes its partial set while leaving the Modded page and legacy wheel available.
+When the Twilit Essentials Quick Access service v1.2 is available, all 14 mod items are also registered on its shared Mods page. Quick Access supports 16 registered items total across mods; if it rejects a registration, this mod removes its partial set while leaving the Modded page and legacy wheel available.
 
 The game's Letter menu contains one **Ocarina Song Guide** with all 12 song inputs in this order. Inputs use `L`, `R`, `U`, and `D` for Left, Right, Up, and Down, and `A` for the A note:
 
@@ -38,12 +36,14 @@ The game's Letter menu contains one **Ocarina Song Guide** with all 12 song inpu
 - Ocarina: use the item to enter a stationary, damage-protected instrument mode with the game's horse-call model and animations. The confirmed notes are D4 (A), F4 (Down), A4 (Right), B4 (Left), and D5 (Up); holding a note sustains its tone without repeating it. Song of Storms (Down, Right, Up, Down, Right, Up) toggles heavy thunder weather on outdoors and restores the weather that was active before the first play on the next play; Zelda's Lullaby (Left, Up, Right, Left, Up, Right) warps Link to R_SP301; Minuet of Forest (A, Up, Left, Right, Left, Right) refills lantern oil; New Wave Bossa Nova (Left, Up, Left, Right, Down, Left, Right) warps Link to R_SP300, where the mod lets Link walk on water; Elegy of Emptiness (Right, Left, Right, Down, Right, Up, Left) toggles a Dominion Rod-compatible Owl Statue. Playing Left, Right, Down, Left, Right, Down plays the bow-and-arrow combo sound; Song of Healing restores Link to maximum health after the one-second cue delay, then exits Ocarina mode. Press B to exit. Other game music sequences and streamed music are paused while Ocarina mode is active and resumed afterward. Note inputs are captured before other mod/menu bindings, including Twilit Essentials Quick Access; Start remains available to open the pause menu. Notes use an original JASTrack triangle-wave tone.
 - Ocarina mode can be started while airborne, including from the Twilit Essentials X/Y/Z item slots and Quick Access; this includes the Hover Boots plane.
 - Hawk Grass uses the native whistle flow to call a Hawk; an option makes the Hawk's attacks deal one-hit damage.
+- Bunny Hood can be activated from either item wheel to double Link's movement speed and walk/run animations while displaying the supplied hood model with pronounced spring motion in its ears. Other animations keep their normal timing so climbing, low-step traversal, backflips, and pickup/carry/throw actions remain synchronized.
+- Equipped custom masks, including the Stone Mask, Giant's Mask, and Bunny Hood, stay active across area transitions. Masks hidden while Link is a wolf reappear when he returns to human form.
 - Hover Boots let Link airwalk, optionally walk on water instead, and use configurable buttons to raise or lower the hover plane. Raising the plane starts a jump from solid ground or the hover plane and automatically follows the jump's peak; the raise input is ignored while the Dusklight select menu, a game menu, or dialogue is open. Explicit detection of the Dusklight select menu requires UI service v2.4.
 - Ice Arrow selects or deselects the bow combo. Hits on water create a native Twilight Princess ice-platform actor using the Snowpeak model and collision; platforms last about 15 seconds and are removed on scene changes or mod shutdown.
 - The map is disabled in R_SP301, the Hyrule Castle throne-room cutscene room, to avoid its invalid map screen.
 - Hawk Grass, Shield Surf, Goron Tunic, Din's Fire, Nayru's Love, and Giant's Mask have custom icons.
-- Dark Link Form's outgoing sword damage and Giant's Mask's outgoing sword damage can each be adjusted from 100% to 1000% in Robin's W&T settings. If both forms are active, their modifiers multiply. Lens of Truth and Stone Mask retain their existing gameplay behavior.
-- Dark Link Form uses Dawnlight v5.4.2's normal Dark appearance—not its separate DarkMagic/Magic Armor option—with the native warp-texture transition and cues, flowing aura, and red-eye bloom ([CC0-1.0](https://github.com/BeZide93/dawnlight)). Dawnlight's TE gear-observation hooks track the exact custom equipment models submitted during Link's draw so they can be included in the appearance pass. The mod exports Dawnlight's `dev.bezide.dawnlight.fierce_deity_hud` v1.0 state service so TE Online can observe Dark Link activation; remote-player visibility still needs in-game verification.
+- Dark Link Form's outgoing sword damage and Giant's Mask's outgoing sword damage can each be adjusted from 100% to 1000% in Robin's W&T settings, including sword skills, quickspin, and charged spin attacks. If both forms are active, their modifiers multiply. Lens of Truth and Stone Mask retain their existing gameplay behavior.
+- Dark Link Form uses Dawnlight v5.4.2's normal Dark appearance—not its separate DarkMagic/Magic Armor option—with the native warp-texture transition and cues, flowing aura, and red-eye bloom ([CC0-1.0](https://github.com/BeZide93/dawnlight)). Dawnlight's TE gear-observation hooks track the exact custom equipment models submitted during Link's draw so they can be included in the appearance pass. This mod exports its Dark Link state service as `dev.twilitrealm.secondary_inventory_wheel.dark_link_state` v1.0, using its own namespace rather than Dawnlight's service key. Consumers such as TE Online must query this new ID; remote-player visibility still needs compatible consumer support and in-game verification.
 - Shield Surf uses Link's equipped shield, including the Twili Mirror Shield from the
   Twilit Mirror Shield mod, and has an optional R-button speed boost.
 - Sit supports optional healing and eleven music options while seated: New Wave Bossa Nova, Goron Lullaby, Minuet of Forest, Nocturne of Shadow, Forest Temple, Dragon Roost, OoT, Outset Island, Ganondorf, Astral Observatory, and Final Hours. Goron Tunic enables lava walking.
@@ -57,20 +57,20 @@ The game's Letter menu contains one **Ocarina Song Guide** with all 12 song inpu
 
 The Twilit Essentials Items integration works alongside Extra Buttons and its additional item slots. With the legacy wheel, R+Z swaps the secondary X/Y assignments together with Extra Buttons' native item sets. Both sets are saved with the game save, and older single-set data remains compatible. In Twilit Essentials mode, Extra Buttons' additional slots remain available, but its swap does not change Twilit Essentials X/Y assignments because the Items service does not expose alternate assignment sets. The shortcut is also prevented from activating an item assigned to Twilit Essentials' Z button.
 
-The Items service v1.1 has no selection/hover callback or non-assignable-item option. Ice Arrow therefore remains assignable on the Modded page, and its bow-and-arrow combo prompt is available only in the legacy wheel.
+The Items service v1.2 has no selection/hover callback or non-assignable-item option. Ice Arrow therefore remains assignable on the Modded page, and its bow-and-arrow combo prompt is available only in the legacy wheel.
 
 ## Credits and thanks
 
-Thanks to F1mmel for the Twilit Essentials Items service, Bez for the Dark Link visual effects and Manual Jump, and Robin for the custom Giant's Mask model and textures.
+Thanks to F1mmel for the Twilit Essentials Items service, Bez for the Dark Link visual effects and Manual Jump, and Robin for the custom Giant's Mask and Bunny Hood models and textures.
 
 ## Bundled icon credits
 
-The `.dusk` includes thirteen standalone `.bti` icons. The maintainer confirms that the nine existing icons are cleared for redistribution with this release. Repository history credits `hover_boots_wings.bti` as contributed by [@eigalum-oss](https://github.com/eigalum-oss), but does not identify its original source or artist; provenance for the other existing icons is not recorded here. The Hawk Grass, Shield Surf, Goron Tunic, and music-note icons are original artwork generated by `tools/generate_secondary_item_icons.py`.
+The `.dusk` includes fourteen standalone `.bti` icons. The maintainer confirms that the nine existing icons are cleared for redistribution with this release. Repository history credits `hover_boots_wings.bti` as contributed by [@eigalum-oss](https://github.com/eigalum-oss), but does not identify its original source or artist; provenance for the other existing icons is not recorded here. The Hawk Grass, Shield Surf, Goron Tunic, Bunny Hood, and music-note icons are original artwork generated by `tools/generate_secondary_item_icons.py`.
 
-Twilight Princess game models, textures, audio, and other original game assets used at runtime are loaded from the player's game installation and are not bundled in this repository.
+The Bunny Hood model and textures are bundled from user-supplied assets with maintainer-confirmed permission to redistribute them. Other Twilight Princess game models, textures, audio, and original game assets used at runtime are loaded from the player's game installation and are not bundled in this repository.
 
 ## Multi-platform builds
 
-The release workflow builds Windows (AMD64 and ARM64), macOS (Apple Silicon and Intel), iOS (Apple Silicon), Linux (x86_64 and aarch64), and Android (aarch64), then verifies and merges the platform libraries into one `.dusk` bundle. The Items API v1.1 integration does not synchronize custom item state to TE Online players; the TE gear-observation hooks are a separate rendering integration.
+The release workflow builds Windows (AMD64 and ARM64), macOS (Apple Silicon and Intel), iOS (Apple Silicon), Linux (x86_64 and aarch64), and Android (aarch64), then verifies and merges the platform libraries into one `.dusk` bundle. The Items API v1.2 integration does not synchronize custom item state to TE Online players; the TE gear-observation hooks are a separate rendering integration.
 
 Local builds are platform-specific and should not be distributed as universal bundles. The GitHub Actions workflow produces the combined release package.
