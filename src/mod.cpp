@@ -641,7 +641,6 @@ ModResult install_hooks() {
     ADD_POST(SetNameString, name_secondary_item);
     ADD_PRE(RingSetSelectItem, prepare_secondary_equip_icon);
     ADD_POST(RingSetSelectItem, finish_secondary_equip_icon);
-    ADD_POST(RingSetJumpItem, clear_secondary_assignment_for_vanilla_ring);
     ADD_PRE(RingIsMixItemOn, show_ice_arrow_combo_on_prompt);
     ADD_PRE(RingIsMixItemOff, show_ice_arrow_combo_off_prompt);
     ADD_PRE(ChangeTextureItemXY, prepare_hover_boots_hud_icon);

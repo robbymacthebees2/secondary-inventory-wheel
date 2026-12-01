@@ -1400,29 +1400,6 @@ void refresh_secondary_hud_assignments(ModContext*, void* args, void*, void*) {
     }
 }
 
-void clear_secondary_assignment_for_vanilla_ring(ModContext*, void* args, void*, void*) {
-    if (g_twilitItemsActive) {
-        return;
-    }
-    auto* ring = mods::arg<dMenu_Ring_c*>(args, 0);
-    if (ring == nullptr || isSecondaryRing(ring)) {
-        return;
-    }
-
-    const int button = ring->field_0x6b3;
-    if (button < 0 || button > 1 || !secondaryItemAssigned(button)) {
-        return;
-    }
-    g_secondarySelectedItems[button] = dItemNo_NONE_e;
-
-    if (!secondaryTunicAssigned(0) && !secondaryTunicAssigned(1)) {
-        g_goronTunicEquipped = false;
-    }
-    if (!secondaryHoverBootsAssigned(0) && !secondaryHoverBootsAssigned(1)) {
-        disable_hover_boots();
-    }
-}
-
 void finish_hover_boots_hud_icon(ModContext*, void*, void*, void*) {
     g_secondaryIconContext = SecondaryIconContext::None;
 }
