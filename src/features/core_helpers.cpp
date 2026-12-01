@@ -210,6 +210,8 @@ void initialize_sit_music_options() {
         "OoT",
         "Outset Island",
         "Ganondorf",
+        "Astral Observatory",
+        "Final Hours",
     };
     for (size_t i = 0; i < kSitMusicOptionCount; ++i) {
         std::memcpy(

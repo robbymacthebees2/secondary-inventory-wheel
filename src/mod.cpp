@@ -203,7 +203,9 @@ constexpr u32 kSitMusicDragonRoostTrackToken = 6;
 constexpr u32 kSitMusicOoTTrackToken = 7;
 constexpr u32 kSitMusicOutsetIslandTrackToken = 8;
 constexpr u32 kSitMusicGanondorfTrackToken = 9;
-constexpr size_t kSitMusicOptionCount = 9;
+constexpr u32 kSitMusicAstralObservatoryTrackToken = 10;
+constexpr u32 kSitMusicFinalHoursTrackToken = 11;
+constexpr size_t kSitMusicOptionCount = 11;
 
 struct SitMusicWaveMapping {
     u32 track;
@@ -234,6 +236,8 @@ constexpr SitMusicWaveMapping kSitMusicWaveMappings[] = {
     {kSitMusicOoTTrackToken, 0, 0},
     {kSitMusicOutsetIslandTrackToken, 0, 0},
     {kSitMusicGanondorfTrackToken, 0, 0},
+    {kSitMusicAstralObservatoryTrackToken, 0, 0},
+    {kSitMusicFinalHoursTrackToken, 0, 0},
 };
 
 enum class SecondaryIconContext : u8 {
@@ -300,6 +304,8 @@ u32 g_sitMusicDragonRoostSoundId = 0;
 u32 g_sitMusicOoTSoundId = 0;
 u32 g_sitMusicOutsetIslandSoundId = 0;
 u32 g_sitMusicGanondorfSoundId = 0;
+u32 g_sitMusicAstralObservatorySoundId = 0;
+u32 g_sitMusicFinalHoursSoundId = 0;
 bool g_sitMusicAreaFadePending = false;
 u16 g_sitMusicAreaFadeFrames = 0;
 bool g_sitMusicAreaFadeTimeoutReported = false;

@@ -41,6 +41,10 @@ ModResult initialize_sit_music_stream() {
          &g_sitMusicOutsetIslandSoundId},
         {"/Audiores/Stream/ganondorf.ast", "Ganondorf",
          &g_sitMusicGanondorfSoundId},
+        {"/Audiores/Stream/astral_observatory.ast", "Astral Observatory",
+         &g_sitMusicAstralObservatorySoundId},
+        {"/Audiores/Stream/final_hours.ast", "Final Hours",
+         &g_sitMusicFinalHoursSoundId},
     };
     AudioSoundTableHandle handles[kSitMusicOptionCount]{};
     for (size_t i = 0; i < kSitMusicOptionCount; ++i) {
@@ -84,6 +88,10 @@ u32 sit_music_stream_sound_id(u32 track) {
         return g_sitMusicOutsetIslandSoundId;
     case kSitMusicGanondorfTrackToken:
         return g_sitMusicGanondorfSoundId;
+    case kSitMusicAstralObservatoryTrackToken:
+        return g_sitMusicAstralObservatorySoundId;
+    case kSitMusicFinalHoursTrackToken:
+        return g_sitMusicFinalHoursSoundId;
     default:
         return 0;
     }
@@ -109,6 +117,10 @@ u32 sit_music_track_from_selection(int64_t selection) {
         return kSitMusicOutsetIslandTrackToken;
     case 8:
         return kSitMusicGanondorfTrackToken;
+    case 9:
+        return kSitMusicAstralObservatoryTrackToken;
+    case 10:
+        return kSitMusicFinalHoursTrackToken;
     default:
         return 0;
     }
@@ -134,6 +146,10 @@ const char* sit_music_track_name(u32 track) {
         return "Outset Island";
     case kSitMusicGanondorfTrackToken:
         return "Ganondorf";
+    case kSitMusicAstralObservatoryTrackToken:
+        return "Astral Observatory";
+    case kSitMusicFinalHoursTrackToken:
+        return "Final Hours";
     default:
         return "Unknown Sit music";
     }

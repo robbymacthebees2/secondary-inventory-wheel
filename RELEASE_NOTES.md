@@ -1,6 +1,11 @@
+# Robin's Wheel and Tweaks v3.6.2
+
+New sit songs and fixed new wave
+
 # Robin's Wheel and Tweaks v3.6.0
 
 - New sit song system
+- Replaced New Wave Bossa Nova audio with the supplied WAV and added Astral Observatory and Final Hours as sit music options.
 
 # Robin's Wheel and Tweaks v3.5.6
 
