@@ -16,7 +16,6 @@ enum class PendingOcarinaSong {
     ZeldasLullaby,
     MinuetOfForest,
     NewWaveBossaNova,
-    ElegyOfEmptiness,
 };
 
 struct OcarinaStormWeatherSnapshot {
@@ -140,52 +139,13 @@ constexpr std::array<u32, 7> kNewWaveBossaNovaSequence = {{
     PAD_BUTTON_LEFT,
     PAD_BUTTON_RIGHT,
 }};
-constexpr std::array<u32, 7> kElegyOfEmptinessSequence = {{
-    PAD_BUTTON_RIGHT,
-    PAD_BUTTON_LEFT,
-    PAD_BUTTON_RIGHT,
-    PAD_BUTTON_DOWN,
-    PAD_BUTTON_RIGHT,
-    PAD_BUTTON_UP,
-    PAD_BUTTON_LEFT,
-}};
 constexpr u32 kOcarinaCapturedButtons =
     PAD_BUTTON_A | PAD_BUTTON_UP | PAD_BUTTON_DOWN | PAD_BUTTON_LEFT |
     PAD_BUTTON_RIGHT;
-constexpr u32 kOcarinaOwlStatueParameters =
-    0xFFFF0u;  // Type 0 with no switch or map-event binding.
-constexpr f32 kOcarinaOwlStatueForwardOffset = 250.0f;
 constexpr u32 kOcarinaMidiProgram = 0xF4;  // JASTrack's triangle-wave oscillator.
 constexpr u32 kOcarinaMidiNoteId = 1;
 constexpr u8 kOcarinaNoteVelocity = 0x7F;
 constexpr u8 kOcarinaNoteDurationFrames = 10;
-constexpr u16 kElegyMessageGroupCount = 9;
-constexpr u32 kElegyModelHeapOverhead = 0x40000;
-constexpr std::array<const char*, 4> kElegyModelResources = {{
-    "elegy_link.bmd",
-    "elegy_deku.bmd",
-    "elegy_goron.bmd",
-    "elegy_zora.bmd",
-}};
-// Fit the exported meshes within the Dominion Rod statue's collision envelope.
-constexpr std::array<f32, 4> kElegyModelScaleFactors = {{
-    0.077f, 0.075f, 0.039f, 0.057f,
-}};
-
-enum class ElegyStatueForm : u8 {
-    Link,
-    Deku,
-    Goron,
-    Zora,
-    None = 0xff,
-};
-
-struct ElegyStatueModel {
-    JKRExpHeap* heap = nullptr;
-    J3DModel* model = nullptr;
-    bool loadFailed = false;
-};
-
 JASTrack g_ocarinaMidiTrack;
 bool g_ocarinaActive = false;
 bool g_ocarinaAudioErrorLogged = false;
@@ -200,26 +160,10 @@ u8 g_pendingOcarinaButton = 0;
 u8 g_ocarinaNoteFramesRemaining = 0;
 u32 g_ocarinaNoteButton = 0;
 bool g_ocarinaNoteHeld = false;
-std::array<u8, 12> g_ocarinaSongProgress{};
+std::array<u8, 11> g_ocarinaSongProgress{};
 OSTime g_ocarinaSongDeadline = 0;
 PendingOcarinaSong g_pendingOcarinaSong = PendingOcarinaSong::None;
 OcarinaStormWeatherSnapshot g_ocarinaStormWeatherSnapshot;
-fpc_ProcID g_elegyStatueId = fpcM_ERROR_PROCESS_ID_e;
-ElegyStatueForm g_elegyStatueForm = ElegyStatueForm::None;
-std::array<ElegyStatueModel, 4> g_elegyStatueModels{};
-std::array<mods::flow::RegisteredMessage, kElegyMessageGroupCount> g_elegyFirstPageMessages{};
-std::array<mods::flow::RegisteredMessage, kElegyMessageGroupCount> g_elegySecondPageMessages{};
-std::array<mods::flow::Graph, kElegyMessageGroupCount> g_elegyMenuGraphs{};
-std::array<u16, kElegyMessageGroupCount> g_elegyMenuRoots{};
-mods::flow::Event g_elegyStatueChoiceEvent{};
-dMsgFlow_c g_elegyMenuFlow;
-bool g_elegyMenuFlowActive = false;
-bool g_elegyMenuStartPending = false;
-u16 g_elegyMenuPendingGroup = 0;
-bool elegy_statue_menu_is_active() {
-    return g_elegyMenuStartPending || g_elegyMenuFlowActive;
-}
-
 void exit_ocarina_mode(daAlink_c* alink);
 void begin_ocarina_nothing_happened_dialogue(daAlink_c* alink);
 void consume_ocarina_input();
@@ -268,355 +212,6 @@ void play_minuet_of_forest() {
     } else {
         svc_log->info(mod_ctx, "Minuet of Forest played with lantern oil already full");
     }
-}
-
-bool load_elegy_statue_model(ElegyStatueForm form) {
-    const u8 modelIndex = static_cast<u8>(form);
-    if (modelIndex >= g_elegyStatueModels.size()) {
-        return false;
-    }
-
-    ElegyStatueModel& model = g_elegyStatueModels[modelIndex];
-    if (model.model != nullptr) {
-        return true;
-    }
-    if (model.loadFailed) {
-        return false;
-    }
-
-    ResourceBuffer resource = RESOURCE_BUFFER_INIT;
-    const char* resourcePath = kElegyModelResources[modelIndex];
-    const ModResult loadResult = svc_resource->load(mod_ctx, resourcePath, &resource);
-    if (loadResult != MOD_OK || resource.data == nullptr || resource.size < 8 ||
-        std::memcmp(resource.data, "J3D2bmd3", 8) != 0 ||
-        resource.size > std::numeric_limits<u32>::max() - kElegyModelHeapOverhead)
-    {
-        svc_resource->free(mod_ctx, &resource);
-        svc_log->error(mod_ctx, "Failed to load an Elegy statue BMD resource");
-        model.loadFailed = true;
-        return false;
-    }
-
-    JKRExpHeap* heap = JKRExpHeap::create(
-        static_cast<u32>(resource.size) + kElegyModelHeapOverhead,
-        mDoExt_getGameHeap(), true);
-    if (heap == nullptr) {
-        svc_resource->free(mod_ctx, &resource);
-        svc_log->error(mod_ctx, "Failed to create an Elegy statue model heap");
-        model.loadFailed = true;
-        return false;
-    }
-
-    void* modelBuffer = heap->alloc(static_cast<u32>(resource.size), 0x20);
-    if (modelBuffer == nullptr) {
-        svc_resource->free(mod_ctx, &resource);
-        mDoExt_destroyExpHeap(heap);
-        svc_log->error(mod_ctx, "Failed to allocate an Elegy statue BMD buffer");
-        model.loadFailed = true;
-        return false;
-    }
-    std::memcpy(modelBuffer, resource.data, resource.size);
-    svc_resource->free(mod_ctx, &resource);
-
-    JKRHeap* previousHeap = mDoExt_setCurrentHeap(heap);
-    J3DModelData* modelData = J3DModelLoaderDataBase::load(modelBuffer, 0x59020010);
-    bool modelReady =
-        modelData != nullptr && modelData->getMaterialNum() > 0 &&
-        modelData->getShapeNum() > 0;
-    if (modelReady) {
-        modelReady = configure_custom_model_lighting(modelData);
-    }
-    if (modelReady) {
-        modelReady = modelData->newSharedDisplayList(J3DMdlFlag_UseSingleDL) ==
-            kJ3DError_Success;
-        if (modelReady) {
-            modelData->simpleCalcMaterial(const_cast<MtxP>(j3dDefaultMtx));
-            modelData->makeSharedDL();
-        }
-    }
-
-    J3DModel* statueModel = nullptr;
-    if (modelReady) {
-        statueModel = mDoExt_J3DModel__create(modelData, 0x80000, 0x11000084);
-    }
-    mDoExt_setCurrentHeap(previousHeap);
-
-    if (statueModel == nullptr) {
-        mDoExt_destroyExpHeap(heap);
-        svc_log->error(mod_ctx, "Failed to create a J3D model for an Elegy statue");
-        model.loadFailed = true;
-        return false;
-    }
-
-    model.heap = heap;
-    model.model = statueModel;
-    svc_log->info(mod_ctx, "Loaded a custom Elegy statue model");
-    return true;
-}
-
-void select_elegy_statue(daAlink_c* alink, ElegyStatueForm form) {
-    if (static_cast<u8>(form) >= g_elegyStatueModels.size()) {
-        svc_log->warn(mod_ctx, "Elegy of Emptiness received an invalid statue choice");
-        return;
-    }
-
-    fopAc_ac_c* existingStatue =
-        g_elegyStatueId != fpcM_ERROR_PROCESS_ID_e ?
-            fopAcM_SearchByID(g_elegyStatueId) :
-            nullptr;
-    if (existingStatue == nullptr) {
-        g_elegyStatueId = fpcM_ERROR_PROCESS_ID_e;
-        g_elegyStatueForm = ElegyStatueForm::None;
-    } else if (form == g_elegyStatueForm) {
-        if (fopAcM_delete(g_elegyStatueId) == 0) {
-            svc_log->warn(mod_ctx, "Elegy of Emptiness could not remove its statue");
-            return;
-        }
-        g_elegyStatueId = fpcM_ERROR_PROCESS_ID_e;
-        g_elegyStatueForm = ElegyStatueForm::None;
-        svc_log->info(mod_ctx, "Elegy of Emptiness removed its statue");
-        return;
-    }
-
-    if (!load_elegy_statue_model(form)) {
-        return;
-    }
-
-    if (existingStatue != nullptr) {
-        g_elegyStatueForm = form;
-        svc_log->info(mod_ctx, "Elegy of Emptiness replaced its statue form");
-        return;
-    }
-
-    if (alink == nullptr) {
-        svc_log->warn(
-            mod_ctx, "Elegy of Emptiness could not spawn its statue: player unavailable");
-        return;
-    }
-
-    cXyz spawnPosition = alink->current.pos;
-    spawnPosition.x +=
-        cM_ssin(alink->shape_angle.y) * kOcarinaOwlStatueForwardOffset;
-    spawnPosition.z +=
-        cM_scos(alink->shape_angle.y) * kOcarinaOwlStatueForwardOffset;
-    const csXyz statueAngle(0, alink->shape_angle.y, 0);
-    const fpc_ProcID statueId = fopAcM_create(
-        fpcNm_CSTAF_e, kOcarinaOwlStatueParameters, &spawnPosition,
-        fopAcM_GetRoomNo(alink), &statueAngle, nullptr, -1);
-    if (statueId == fpcM_ERROR_PROCESS_ID_e) {
-        svc_log->warn(mod_ctx, "Elegy of Emptiness could not spawn its statue");
-        return;
-    }
-
-    g_elegyStatueId = statueId;
-    g_elegyStatueForm = form;
-    svc_log->info(mod_ctx, "Elegy of Emptiness spawned its selected statue");
-}
-
-void on_elegy_statue_choice(
-    ModContext*, const FlowEventContext* event, void*) {
-    if (event == nullptr) {
-        return;
-    }
-    auto* alink = const_cast<daAlink_c*>(
-        static_cast<const daAlink_c*>(event->speaker_actor));
-    select_elegy_statue(alink, static_cast<ElegyStatueForm>(event->parameters[0]));
-}
-
-mods::flow::RegisteredMessage register_elegy_menu_message(
-    u16 group, const mods::flow::MessageBuilder& builder) {
-    return mods::flow::register_message(group, {
-        builder.build(MESSAGE_LANGUAGE_ENGLISH),
-        builder.build(MESSAGE_LANGUAGE_GERMAN),
-        builder.build(MESSAGE_LANGUAGE_FRENCH),
-        builder.build(MESSAGE_LANGUAGE_SPANISH),
-        builder.build(MESSAGE_LANGUAGE_ITALIAN),
-        builder.build(MESSAGE_LANGUAGE_JAPANESE),
-    });
-}
-
-ModResult initialize_elegy_statue_menu() {
-    g_elegyStatueChoiceEvent =
-        mods::flow::register_event("elegy_statue_choice", on_elegy_statue_choice);
-    if (!g_elegyStatueChoiceEvent) {
-        svc_log->error(mod_ctx, "Failed to register the Elegy statue selection event");
-        return g_elegyStatueChoiceEvent.result();
-    }
-
-    const mods::flow::MessageBuilder firstPage =
-        mods::flow::MessageBuilder{}
-            .box_kind(MESSAGE_BOX_TALK)
-            .draw_type(MESSAGE_DRAW_INSTANT)
-            .box_position(MESSAGE_POSITION_BOTTOM)
-            .text("Choose a statue to summon:")
-            .options("Link", "Deku", "More...")
-            .await_choice();
-    const mods::flow::MessageBuilder secondPage =
-        mods::flow::MessageBuilder{}
-            .box_kind(MESSAGE_BOX_TALK)
-            .draw_type(MESSAGE_DRAW_INSTANT)
-            .box_position(MESSAGE_POSITION_BOTTOM)
-            .text("Choose a statue to summon:")
-            .options("Goron", "Zora", "Back")
-            .await_choice();
-
-    for (u16 group = 0; group < kElegyMessageGroupCount; ++group) {
-        auto firstMessage = register_elegy_menu_message(group, firstPage);
-        if (!firstMessage) {
-            svc_log->error(mod_ctx, "Failed to register an Elegy statue menu message");
-            return firstMessage.result();
-        }
-        auto secondMessage = register_elegy_menu_message(group, secondPage);
-        if (!secondMessage) {
-            svc_log->error(mod_ctx, "Failed to register the second Elegy statue menu message");
-            return secondMessage.result();
-        }
-
-        mods::flow::GraphBuilder builder{group};
-        const auto firstPrompt = builder.add_message(firstMessage.id());
-        const auto firstChoice =
-            builder.add_branch(FLOW_QUERY_SELECT_3_CANCEL, 0);
-        const auto linkChoice = builder.add_event(
-            g_elegyStatueChoiceEvent.id(), {static_cast<u8>(ElegyStatueForm::Link), 0, 0, 0});
-        const auto dekuChoice = builder.add_event(
-            g_elegyStatueChoiceEvent.id(), {static_cast<u8>(ElegyStatueForm::Deku), 0, 0, 0});
-        const auto secondPrompt = builder.add_message(secondMessage.id());
-        const auto secondChoice =
-            builder.add_branch(FLOW_QUERY_SELECT_3_CANCEL, 0);
-        const auto goronChoice = builder.add_event(
-            g_elegyStatueChoiceEvent.id(), {static_cast<u8>(ElegyStatueForm::Goron), 0, 0, 0});
-        const auto zoraChoice = builder.add_event(
-            g_elegyStatueChoiceEvent.id(), {static_cast<u8>(ElegyStatueForm::Zora), 0, 0, 0});
-
-        firstPrompt.next(firstChoice.id());
-        firstChoice.results(
-            {linkChoice.id(), dekuChoice.id(), secondPrompt.id(), mods::flow::kEnd});
-        linkChoice.next(mods::flow::kEnd);
-        dekuChoice.next(mods::flow::kEnd);
-        secondPrompt.next(secondChoice.id());
-        secondChoice.results(
-            {goronChoice.id(), zoraChoice.id(), firstPrompt.id(), mods::flow::kEnd});
-        goronChoice.next(mods::flow::kEnd);
-        zoraChoice.next(mods::flow::kEnd);
-
-        auto graph = builder.commit();
-        if (!graph) {
-            svc_log->error(mod_ctx, "Failed to build the Elegy statue menu flow graph");
-            return graph.result();
-        }
-
-        g_elegyMenuRoots[group] = firstPrompt.id();
-        g_elegyFirstPageMessages[group] = std::move(firstMessage);
-        g_elegySecondPageMessages[group] = std::move(secondMessage);
-        g_elegyMenuGraphs[group] = std::move(graph);
-    }
-    return MOD_OK;
-}
-
-void begin_elegy_statue_menu(daAlink_c* alink) {
-    if (alink == nullptr) {
-        svc_log->warn(mod_ctx, "Elegy of Emptiness could not open its menu: player unavailable");
-        return;
-    }
-    const s16 group = dMsgObject_getGroupID();
-    if (group < 0 || group >= kElegyMessageGroupCount ||
-        g_elegyMenuRoots[static_cast<size_t>(group)] == 0)
-    {
-        svc_log->error(mod_ctx, "No Elegy statue menu flow is registered for this message group");
-        return;
-    }
-    g_elegyMenuPendingGroup = static_cast<u16>(group);
-    g_elegyMenuStartPending = true;
-}
-
-void update_elegy_statue_menu() {
-    if (!g_elegyMenuFlowActive && g_elegyMenuStartPending) {
-        auto* alink = static_cast<daAlink_c*>(dComIfGp_getLinkPlayer());
-        if (alink == nullptr) {
-            svc_log->warn(
-                mod_ctx, "Elegy of Emptiness could not open its menu: player unavailable");
-            g_elegyMenuStartPending = false;
-            return;
-        }
-        if (!dMsgObject_isTalkNowCheck()) {
-            g_elegyMenuFlow.init(
-                alink, g_elegyMenuRoots[g_elegyMenuPendingGroup], 0, nullptr);
-            g_elegyMenuFlowActive = true;
-            g_elegyMenuStartPending = false;
-            svc_log->info(mod_ctx, "Elegy of Emptiness opened the statue selection menu");
-        }
-    }
-
-    if (!g_elegyMenuFlowActive) {
-        return;
-    }
-
-    auto* alink = static_cast<daAlink_c*>(dComIfGp_getLinkPlayer());
-    if (alink == nullptr) {
-        g_elegyMenuFlow.remove();
-        g_elegyMenuFlowActive = false;
-        consume_ocarina_input();
-        return;
-    }
-
-    if (g_elegyMenuFlow.doFlow(alink, nullptr, 0) != 0) {
-        g_elegyMenuFlowActive = false;
-        consume_ocarina_input();
-        exit_ocarina_mode(alink);
-    }
-}
-
-void cancel_elegy_statue_menu() {
-    g_elegyMenuStartPending = false;
-    if (g_elegyMenuFlowActive) {
-        g_elegyMenuFlow.remove();
-        g_elegyMenuFlowActive = false;
-        consume_ocarina_input();
-    }
-}
-
-HookAction render_elegy_statue(
-    ModContext*, void* args, void* retval, void*) {
-    auto* statue = mods::arg<daCstaF_c*>(args, 0);
-    if (statue == nullptr || g_elegyStatueId == fpcM_ERROR_PROCESS_ID_e ||
-        fopAcM_SearchByID(g_elegyStatueId) != statue ||
-        g_elegyStatueForm == ElegyStatueForm::None || statue->mp_model == nullptr)
-    {
-        return HOOK_CONTINUE;
-    }
-
-    const u8 modelIndex = static_cast<u8>(g_elegyStatueForm);
-    if (modelIndex >= g_elegyStatueModels.size() ||
-        g_elegyStatueModels[modelIndex].model == nullptr)
-    {
-        return HOOK_CONTINUE;
-    }
-
-    J3DModel* model = g_elegyStatueModels[modelIndex].model;
-    cXyz modelScale = *statue->mp_model->getBaseScale();
-    modelScale.x *= kElegyModelScaleFactors[modelIndex];
-    modelScale.y *= kElegyModelScaleFactors[modelIndex];
-    modelScale.z *= kElegyModelScaleFactors[modelIndex];
-    model->setBaseScale(modelScale);
-    mDoMtx_stack_c::copy(statue->mp_model->getBaseTRMtx());
-    // The supplied statue meshes are Z-up; the in-game actor transform is Y-up.
-    mDoMtx_stack_c::XrotM(0x4000);
-    model->setBaseTRMtx(mDoMtx_stack_c::get());
-    g_env_light.settingTevStruct(8, &statue->current.pos, &statue->tevStr);
-    g_env_light.setLightTevColorType_MAJI(model, &statue->tevStr);
-    mDoExt_modelUpdateDL(model);
-    cXyz shadowPosition(
-        statue->current.pos.x,
-        30.0f + model->getAnmMtx(0)[1][3],
-        statue->current.pos.z);
-    statue->m_shadowKey = dComIfGd_setShadow(
-        statue->m_shadowKey, 1, model, &shadowPosition, 1000.0f, 0.0f,
-        statue->current.pos.y, statue->m_acch.GetGroundH(), statue->m_acch.m_gnd,
-        &statue->tevStr, 0, 1.0f, dDlst_shadowControl_c::getSimpleTex());
-    if (retval != nullptr) {
-        *static_cast<int*>(retval) = 1;
-    }
-    return HOOK_SKIP_ORIGINAL;
 }
 
 void play_song_of_soaring() {
@@ -826,10 +421,7 @@ void record_ocarina_song_note(u32 noteButtons, daAlink_c* alink) {
                    kNewWaveBossaNovaSequence, noteButtons, g_ocarinaSongProgress[10]))
     {
         begin_ocarina_song(PendingOcarinaSong::NewWaveBossaNova, alink);
-    } else if (advance_ocarina_song_sequence(
-                   kElegyOfEmptinessSequence, noteButtons, g_ocarinaSongProgress[11]))
-    {
-        begin_ocarina_song(PendingOcarinaSong::ElegyOfEmptiness, alink);
+
     }
 }
 
@@ -850,11 +442,6 @@ void initialize_ocarina() {
     g_ocarinaNoteHeld = false;
     g_ocarinaSongDeadline = 0;
     g_pendingOcarinaSong = PendingOcarinaSong::None;
-    g_elegyStatueId = fpcM_ERROR_PROCESS_ID_e;
-    g_elegyStatueForm = ElegyStatueForm::None;
-    g_elegyMenuFlowActive = false;
-    g_elegyMenuStartPending = false;
-    g_elegyMenuPendingGroup = 0;
     clear_ocarina_storm_weather_snapshot();
     reset_ocarina_song_progress();
 }
@@ -1172,7 +759,7 @@ void consume_ocarina_input() {
 }
 
 void handle_ocarina_input(ModContext*, void*, void*, void*) {
-    if (!g_ocarinaActive || g_elegyMenuStartPending || g_elegyMenuFlowActive) {
+    if (!g_ocarinaActive) {
         return;
     }
 
@@ -1221,7 +808,7 @@ void handle_ocarina_input(ModContext*, void*, void*, void*) {
 }
 
 void suppress_ocarina_input_after_stick_data(ModContext*, void*, void*, void*) {
-    if (g_ocarinaActive && !g_elegyMenuStartPending && !g_elegyMenuFlowActive) {
+    if (g_ocarinaActive) {
         consume_ocarina_input();
     }
 }
@@ -1275,7 +862,6 @@ void finish_ocarina_failure_dialogue(ModContext*, void* args, void*, void*) {
 }
 
 void update_ocarina() {
-    update_elegy_statue_menu();
 
     if (g_ocarinaActive) {
         maintain_ocarina_music_pause();
@@ -1309,13 +895,6 @@ void update_ocarina() {
         if (song == PendingOcarinaSong::Healing) {
             play_song_of_healing();
             exit_ocarina_mode(alink);
-        } else if (song == PendingOcarinaSong::ElegyOfEmptiness) {
-            stop_ocarina_note();
-            begin_elegy_statue_menu(alink);
-            update_elegy_statue_menu();
-            if (!g_elegyMenuStartPending && !g_elegyMenuFlowActive) {
-                exit_ocarina_mode(alink);
-            }
         } else {
             exit_ocarina_mode(alink);
             if (song == PendingOcarinaSong::Epona && alink != nullptr) {
@@ -1374,7 +953,6 @@ DEFINE_HOOK(&mDoCPd_c::read, CpadRead);
 DEFINE_HOOK(&daAlink_c::setStickData, SetStickDataOcarina);
 DEFINE_HOOK(&daAlink_c::procGrassWhistleWait, OcarinaGrassWhistleWait);
 DEFINE_HOOK(&daAlink_c::checkDamageAction, OcarinaCheckDamageAction);
-DEFINE_HOOK(&daCstaF_c::Draw, ElegyStatueDraw);
 
 void cancel_ocarina_after_scene_change(ModContext*, void*, void* retval, void*) {
     if (retval == nullptr || *static_cast<int*>(retval) == 0) {
@@ -1382,9 +960,6 @@ void cancel_ocarina_after_scene_change(ModContext*, void*, void* retval, void*) 
     }
 
     clear_ocarina_storm_weather_snapshot();
-    cancel_elegy_statue_menu();
-    g_elegyStatueId = fpcM_ERROR_PROCESS_ID_e;
-    g_elegyStatueForm = ElegyStatueForm::None;
     auto* alink = static_cast<daAlink_c*>(dComIfGp_getLinkPlayer());
     exit_ocarina_mode(alink);
 }

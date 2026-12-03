@@ -1,3 +1,7 @@
+# Robin's Wheel and Tweaks v3.7.1
+
+Removed Elegy of emptiness because it caused crashes I couldn't find the cause of. Will try another approach sometime.
+
 # Robin's Wheel and Tweaks v3.7.0
 
 Bunny hood added + TE item sync update + various fixes

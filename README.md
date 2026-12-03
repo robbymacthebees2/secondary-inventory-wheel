@@ -1,4 +1,4 @@
-# Robin's Wheel and Tweaks 3.7.0
+# Robin's Wheel and Tweaks 3.7.1
 
 A Dusklight mod for *The Legend of Zelda: Twilight Princess* with a secondary item wheel, optional movement and combat features, and integration with Twilit Essentials' Modded item page.
 
@@ -10,20 +10,19 @@ This requires a Twilit Essentials release that exports `com.dusklight.twilit_ess
 
 When the Twilit Essentials Quick Access service v1.2 is available, all 14 mod items are also registered on its shared Mods page. Quick Access supports 16 registered items total across mods; if it rejects a registration, this mod removes its partial set while leaving the Modded page and legacy wheel available.
 
-The game's Letter menu contains one **Ocarina Song Guide** with all 12 song inputs in this order. Inputs use `L`, `R`, `U`, and `D` for Left, Right, Up, and Down, and `A` for the A note:
+The game's Letter menu contains one **Ocarina Song Guide** with all 11 song inputs in this order. Inputs use `L`, `R`, `U`, and `D` for Left, Right, Up, and Down, and `A` for the A note:
 
 1. Song of Healing: Left, Right, Down, Left, Right, Down
 2. Minuet of Forest: A, Up, Left, Right, Left, Right
 3. Epona's Song: Up, Left, Right, Up, Left, Right
 4. Saria's Song: Down, Right, Left, Down, Right, Left
 5. Song of Soaring: Down, Left, Up, Down, Left, Up
-6. Elegy of Emptiness: Right, Left, Right, Down, Right, Up, Left
-7. Goron Lullaby: A, Right, Left, A, Right, Left, Right, A
-8. Sonata of Awakening: Up, Left, Up, Left, A, Right, A
-9. Song of Storms: Down, Right, Up, Down, Right, Up
-10. Oath to Order: Right, Down, A, Down, Right, Up
-11. Zelda's Lullaby: Left, Up, Right, Left, Up, Right
-12. New Wave Bossa Nova: Left, Up, Left, Right, Down, Left, Right
+6. Goron Lullaby: A, Right, Left, A, Right, Left, Right, A
+7. Sonata of Awakening: Up, Left, Up, Left, A, Right, A
+8. Song of Storms: Down, Right, Up, Down, Right, Up
+9. Oath to Order: Right, Down, A, Down, Right, Up
+10. Zelda's Lullaby: Left, Up, Right, Left, Up, Right
+11. New Wave Bossa Nova: Left, Up, Left, Right, Down, Left, Right
 
 ## Legacy secondary wheel
 
@@ -33,7 +32,7 @@ The game's Letter menu contains one **Ocarina Song Guide** with all 12 song inpu
 
 ## Items and gameplay features
 
-- Ocarina: use the item to enter a stationary, damage-protected instrument mode with the game's horse-call model and animations. The confirmed notes are D4 (A), F4 (Down), A4 (Right), B4 (Left), and D5 (Up); holding a note sustains its tone without repeating it. Song of Storms (Down, Right, Up, Down, Right, Up) toggles heavy thunder weather on outdoors and restores the weather that was active before the first play on the next play; Zelda's Lullaby (Left, Up, Right, Left, Up, Right) warps Link to R_SP301; Minuet of Forest (A, Up, Left, Right, Left, Right) refills lantern oil; New Wave Bossa Nova (Left, Up, Left, Right, Down, Left, Right) warps Link to R_SP300, where the mod lets Link walk on water; Elegy of Emptiness (Right, Left, Right, Down, Right, Up, Left) toggles a Dominion Rod-compatible Owl Statue. Playing Left, Right, Down, Left, Right, Down plays the bow-and-arrow combo sound; Song of Healing restores Link to maximum health after the one-second cue delay, then exits Ocarina mode. Press B to exit. Other game music sequences and streamed music are paused while Ocarina mode is active and resumed afterward. Note inputs are captured before other mod/menu bindings, including Twilit Essentials Quick Access; Start remains available to open the pause menu. Notes use an original JASTrack triangle-wave tone.
+- Ocarina: use the item to enter a stationary, damage-protected instrument mode with the game's horse-call model and animations. The confirmed notes are D4 (A), F4 (Down), A4 (Right), B4 (Left), and D5 (Up); holding a note sustains its tone without repeating it. Song of Storms (Down, Right, Up, Down, Right, Up) toggles heavy thunder weather on outdoors and restores the weather that was active before the first play on the next play; Zelda's Lullaby (Left, Up, Right, Left, Up, Right) warps Link to R_SP301; Minuet of Forest (A, Up, Left, Right, Left, Right) refills lantern oil; New Wave Bossa Nova (Left, Up, Left, Right, Down, Left, Right) warps Link to R_SP300, where the mod lets Link walk on water. Playing Left, Right, Down, Left, Right, Down plays the bow-and-arrow combo sound; Song of Healing restores Link to maximum health after the one-second cue delay, then exits Ocarina mode. Press B to exit. Other game music sequences and streamed music are paused while Ocarina mode is active and resumed afterward. Note inputs are captured before other mod/menu bindings, including Twilit Essentials Quick Access; Start remains available to open the pause menu. Notes use an original JASTrack triangle-wave tone.
 - Ocarina mode can be started while airborne, including from the Twilit Essentials X/Y/Z item slots and Quick Access; this includes the Hover Boots plane.
 - Hawk Grass uses the native whistle flow to call a Hawk; an option makes the Hawk's attacks deal one-hit damage.
 - Bunny Hood can be activated from either item wheel to double Link's movement speed and walk/run animations while displaying the supplied hood model with pronounced spring motion in its ears. Other animations keep their normal timing so climbing, low-step traversal, backflips, and pickup/carry/throw actions remain synchronized.

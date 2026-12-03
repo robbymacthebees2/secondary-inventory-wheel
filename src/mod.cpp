@@ -53,7 +53,6 @@
 #include "d/actor/d_a_npc_chin.h"
 #include "d/d_a_item_static.h"
 #include "d/actor/d_a_npc_tk.h"
-#include "d/actor/d_a_cstaF.h"
 #include "SSystem/SComponent/c_cc_d.h"
 #include "SSystem/SComponent/c_cc_s.h"
 #include "d/d_com_inf_game.h"
@@ -668,7 +667,6 @@ ModResult install_hooks() {
     ADD_POST_WITH_OPTIONS(CpadRead, handle_ocarina_input, &ocarinaInputHookOptions);
     ADD_POST(CpadRead, sample_manual_jump_input);
     ADD_POST(PlayerExecute, activate_pending_ocarina_after_player_execute);
-    ADD_PRE(ElegyStatueDraw, render_elegy_statue);
     ADD_PRE(OcarinaCheckDamageAction, suppress_ocarina_damage);
     ADD_PRE(OcarinaGrassWhistleWait, update_ocarina_whistle_wait);
     ADD_POST(OcarinaGrassWhistleWait, finish_ocarina_failure_dialogue);
@@ -705,7 +703,6 @@ ModResult install_hooks() {
     ADD_POST(RingDelete, clear_secondary_wheel);
     ADD_PRE(KeyWait, swap_secondary_assignments_on_key_wait);
     ADD_POST(ExtraButtonsRingSwap, swap_secondary_assignments_on_ring_wait);
-    ADD_PRE(UpTrigger, suppress_up_trigger_during_elegy_menu);
     ADD_PRE(DownTrigger, remap_down_trigger);
     ADD_PRE(LeftTrigger, remap_left_trigger);
     ADD_PRE(RightTrigger, suppress_throne_room_map_right_trigger);
@@ -843,10 +840,6 @@ MOD_EXPORT ModResult mod_initialize(ModError* error) {
         return sitMusicResult;
     }
     initialize_ocarina();
-    const ModResult elegyFlowResult = initialize_elegy_statue_menu();
-    if (elegyFlowResult != MOD_OK) {
-        return elegyFlowResult;
-    }
     g_hoverPlaneRaiseConfigReadFailureReported = false;
     g_hoverPlaneLowerBindingConfigReadFailureReported = false;
     g_hoverPlaneLowerBindingWasHeld = false;

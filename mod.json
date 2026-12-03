@@ -1,7 +1,7 @@
 {
   "id": "dev.twilitrealm.secondary_inventory_wheel",
   "name": "RobinWheelAndTweaks",
-  "version": "3.7.0",
+  "version": "3.7.1",
   "author": "RobinTheSoundsmith",
   "description": "Registers 14 mod items on Twilit Essentials' Modded item page, with the legacy secondary wheel as a fallback, and includes the Bunny Hood, Ice Arrow water platforms, Hover Boots, Shield Surf, and other gameplay features."
 }

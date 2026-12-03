@@ -2,13 +2,12 @@ constexpr u8 kOcarinaSongGuideLetterIndex = 16;
 constexpr u16 kOcarinaSongGuideSubjectId = 0xFFF0;
 constexpr u16 kOcarinaSongGuideNameId = 0xFFF1;
 constexpr u16 kOcarinaSongGuideTextId = 0xFFF2;
-constexpr std::array<const char*, 12> kOcarinaSongGuideLines = {
+constexpr std::array<const char*, 11> kOcarinaSongGuideLines = {
     "Song of Healing: L R D L R D",
     "Minuet of Forest: A U L R L R",
     "Epona's Song: U L R U L R",
     "Saria's Song: D R L D R L",
     "Song of Soaring: D L U D L U",
-    "Elegy of Emptiness: R L R D R U L",
     "Goron Lullaby: A R L A R L R A",
     "Sonata of Awakening: U L U L A R A",
     "Song of Storms: D R U D R U",
